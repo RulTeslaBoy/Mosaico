@@ -52,3 +52,7 @@ Inicio por proyectos con miniaturas, filtros de modificación y búsqueda local.
 ## 0.4.1 en revisión
 
 Selector de Fotos, arrastre al lienzo, imágenes sin fondo añadido, acceso al visor, bloqueo persistente, cancelación multitáctil, marcos de texto, tamaño y tareas, navegación a bloques y eliminación de proyectos sin borrar su contenido. El área táctil usa el rectángulo rotado del archivo, incluidos los píxeles transparentes interiores. Probar en dispositivo los gestos simultáneos y los proveedores de archivos de Fotos e iCloud. El análisis de video fotograma a fotograma queda pendiente.
+
+## Identidad visual · 0.4.1 (8)
+
+Icono de estrella de ocho puntas en dos rojos sobre blanco. Se usa el mismo recurso base para ambos modos. La prueba de integración comprueba el icono principal del paquete generado.

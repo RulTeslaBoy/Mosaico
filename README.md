@@ -90,3 +90,7 @@ En el lienzo, toca **Magnético** para pasar a **Libre** y viceversa. El primero
 - En el teclado del bloque de texto, pulsa el valor en puntos (1–48) o el icono de tareas. La lista se aplica a las líneas seleccionadas. Toca una casilla para cambiar su estado y vuelve a usar el icono para quitar las casillas.
 - Usa Fotos, GIF y videos desde Añadir bloque o desde el menú de importación del lienzo. También puedes arrastrar archivos compatibles al lienzo. El botón de película abre el visor del recurso seleccionado. Los GIF permiten análisis por fotograma y los videos se reproducen con AVKit.
 - El candado inferior inmoviliza la selección. Si la selección incluye objetos bloqueados, púlsalo para desbloquearlos. Al tocar con dos dedos se cancela el desplazamiento del objeto. Las imágenes conservan la proporción original y la transparencia.
+
+## Icono de Mosaico
+
+El catálogo App/Assets.xcassets incluye AppIcon. El [original editable](Documentation/Design/Mosaico_Estrella.svg) queda fuera del paquete de la app. Para actualizarlo, exporta un PNG RGB opaco de 1024 × 1024 px con el mismo nombre y regenera el proyecto con `xcodegen generate`.
