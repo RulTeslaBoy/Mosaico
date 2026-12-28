@@ -7,6 +7,7 @@ struct LibraryView: View {
     @Query(sort: \Board.updatedAt, order: .reverse) private var boards: [Board]
     @Query(sort: \Folder.name) private var folders: [Folder]
     @State private var search = ""
+    @State private var showingMeow = false
     @State private var folder: UUID?
     @State private var pendingRemoval: Folder?
     @State private var newFolder = false
@@ -158,8 +159,15 @@ struct LibraryView: View {
                 }.padding(.horizontal, 18).padding(.vertical, 12)
             }.scrollDismissesKeyboard(.interactively).background(Design.paper)
             .navigationTitle("Mosaico")
+            .fullScreenCover(isPresented: $showingMeow) { MeowPoster() }
             .sheet(isPresented: $showOptions) { SearchOptions(filters: $filters) }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { typing = false; showingMeow = true } label: {
+                        Image("PartyCat").resizable().scaledToFill().frame(width: 36, height: 36)
+                            .clipShape(Circle()).frame(width: 44, height: 44).contentShape(Circle())
+                    }.accessibilityLabel("Miau")
+                }.sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Nueva nota", systemImage: "doc.badge.plus") { createNote() }

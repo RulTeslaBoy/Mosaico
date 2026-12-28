@@ -1,3 +1,5 @@
+> Variante experimental **Mosaico Miau**. Toca el gato arriba a la izquierda para abrir la animación. Instálala con identificador terminado en .miau para mantener sus datos separados. No fusionar con la edición principal.
+
 # Mosaico · iOS 26
 
 Repositorio maestro **1.0.0 en revisión** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.

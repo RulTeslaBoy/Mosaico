@@ -60,3 +60,7 @@ Icono de estrella de ocho puntas en dos rojos sobre blanco. Se usa el mismo recu
 ## 1.0.0 (9) en revisión
 
 Índice por tipo, borrado múltiple y de proyecto con confirmación. Se retiran los vínculos locales al quitar un lienzo propio. Los externos se conservan. El índice cuenta cada lienzo propio una sola vez. Teclado compacto y continuación de tareas. La estrella del catálogo aparece al iniciar la vista raíz con una transición breve que respeta Reducir movimiento. Pendiente validar en dispositivo físico y comprobar el flujo de copia de seguridad antes de usar datos irremplazables.
+
+## Alternativa Miau
+
+Solo en la rama alternativa/miau. El gato abre un cartel animado silencioso que se cierra al tocar o automáticamente. Usa un identificador independiente y admite Reducir movimiento.

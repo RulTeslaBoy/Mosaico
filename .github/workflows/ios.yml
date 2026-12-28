@@ -1,7 +1,7 @@
 name: iOS — compile and test
 on:
   push:
-    branches: [main]
+    branches: [main, alternativa/miau]
   pull_request:
   workflow_dispatch:
 permissions:
