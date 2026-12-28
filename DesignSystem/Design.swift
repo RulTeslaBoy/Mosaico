@@ -48,12 +48,10 @@ struct Surface: ViewModifier {
 }
 extension View { func surface() -> some View { modifier(Surface()) } }
 
-struct Dial: View {
+struct ToolGlyph: View {
     let symbol: String
     var body: some View {
         Image(systemName: symbol).font(.body.weight(.medium))
-            .frame(width: 33, height: 33)
-            .overlay { Circle().strokeBorder(lineWidth: 1) }
             .frame(width: 44, height: 44).contentShape(Rectangle())
     }
 }

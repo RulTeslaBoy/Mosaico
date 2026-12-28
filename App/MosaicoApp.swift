@@ -6,7 +6,13 @@ import SwiftData
     init() {
         #if DEBUG
         let temporary = ProcessInfo.processInfo.environment["MOSAICO_UI_TEST"] == "1"
-        result = Result { try WorkspaceStore.make(inMemory: temporary) }
+        result = Result {
+            let store = try WorkspaceStore.make(inMemory: temporary)
+            if temporary && ProcessInfo.processInfo.environment["MOSAICO_FIXTURE"] == "1" {
+                try ReviewFixture.seed(store.mainContext)
+            }
+            return store
+        }
         #else
         result = Result { try WorkspaceStore.make() }
         #endif

@@ -157,21 +157,23 @@ struct NoteEditorView: View {
                         if block.kind == .image { AssetThumbnail(asset: asset, height: 200) }
                         Label(asset.originalName, systemImage: block.kind == .image ? "photo" : "doc")
                             .font(.subheadline).foregroundStyle(.primary)
-                    }.frame(maxWidth: .infinity, alignment: .leading).surface()
-                }.buttonStyle(.plain)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                }.buttonStyle(.plain).accessibilityIdentifier("linkedAsset")
             } else { Label("Archivo no disponible", systemImage: "exclamationmark.triangle").surface() }
         case .canvas:
             if let board = boards.first(where: { $0.id == block.targetBoardID }) {
                 Button { captureReading(); route = BoardRoute(id: board.id) } label: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        CanvasPreview(board: board).frame(height: 105).clipShape(RoundedRectangle(cornerRadius: 8))
-                        HStack {
-                            Label(board.title, systemImage: "square.dashed").font(.headline)
-                            Spacer(); Image(systemName: "arrow.up.right")
-                        }
-                        Text("Lienzo vinculado").font(.caption).foregroundStyle(.secondary)
-                    }.surface()
-                }.buttonStyle(.plain)
+                    VStack(spacing: 0) {
+                        CanvasPreview(board: board).frame(height: 112).clipped()
+                        HStack(spacing: 10) {
+                            Image(systemName: "square.dashed").foregroundStyle(Design.accent)
+                            Text(board.title).font(.headline).lineLimit(2)
+                            Spacer(minLength: 0)
+                            Text("LIENZO").font(.system(.caption2, design: .monospaced)).tracking(1)
+                            Image(systemName: "arrow.up.right").foregroundStyle(Design.accent)
+                        }.padding(12)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("linkedBoard")
             } else { Label("Lienzo no disponible", systemImage: "exclamationmark.triangle").surface() }
         case nil: Label("Bloque de una versión no compatible", systemImage: "questionmark.square").surface()
         }
@@ -180,27 +182,27 @@ struct NoteEditorView: View {
         VStack(alignment: .leading, spacing: 2) {
             if organizing {
                 HStack(spacing: 0) {
-                    Dial(symbol: "line.3.horizontal").foregroundStyle(Design.accent)
+                    ToolGlyph(symbol: "line.3.horizontal").foregroundStyle(Design.accent)
                         .accessibilityLabel("Arrastrar bloque")
                         .draggable(note.id.uuidString + "/" + block.id.uuidString) {
                             ArchiveMark(number: index + 1, title: "Mover").frame(width: 150).surface()
                         }
                     Text(String(format: "%02d", index+1)).font(.system(.caption, design: .monospaced))
                     Spacer()
-                    Button { move(block, -1) } label: { Dial(symbol: "chevron.up") }
+                    Button { move(block, -1) } label: { ToolGlyph(symbol: "chevron.up") }
                         .disabled(index == 0).accessibilityLabel("Subir bloque")
-                    Button { move(block, 1) } label: { Dial(symbol: "chevron.down") }
+                    Button { move(block, 1) } label: { ToolGlyph(symbol: "chevron.down") }
                         .disabled(index == count - 1).accessibilityLabel("Bajar bloque")
-                    Button(role: .destructive) { pendingDelete = block } label: { Dial(symbol: "trash") }
+                    Button(role: .destructive) { pendingDelete = block } label: { ToolGlyph(symbol: "trash") }
                         .accessibilityLabel("Eliminar bloque")
                 }.buttonStyle(.borderless)
                     .transition(reduceMotion ? .identity : .opacity)
             }
             blockView(block).allowsHitTesting(!organizing).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, organizing ? 6 : 0)
+        .padding(.horizontal, organizing && block.kind != .canvas ? 6 : 0)
         .overlay {
-            if organizing {
+            if organizing || block.kind == .canvas || block.kind == .image || block.kind == .document {
                 RoundedRectangle(cornerRadius: Design.radius)
                     .strokeBorder(dropID == block.id ? Design.accent : Design.rule,
                                   lineWidth: dropID == block.id ? 2 : 1)

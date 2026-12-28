@@ -57,3 +57,7 @@ El archivo `project.yml` es la fuente de verdad; el .xcodeproj se genera y no se
 - [Validación](Documentation/VALIDATION.md)
 
 Backup/exportación completa todavía pendiente. No uses esta alpha como único almacén de información importante. No hay licencia de publicación automática; conserva el repositorio privado.
+
+### Lienzo y visor
+
+Al organizar bloques, las herramientas mantienen un área de 44 puntos sin círculos. La miniatura y el título del lienzo comparten un solo borde. En el lienzo, usa + y − para ajustar el zoom o toca el porcentaje para volver al origen. En el visor GIF, elige un fotograma con la tira, las flechas o el deslizador y pulsa **Extraer PNG** para compartirlo.

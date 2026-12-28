@@ -32,7 +32,7 @@ Restauración exacta requiere validación real con notas largas, teclado, rotaci
 
 ## Lienzo
 
-Transformación: screen = (world - cameraCenter) × scale + viewportCenter. Zoom 0.15…6. Pan en pantalla convertido a coordenadas mundo. Cuadrícula dibujada con SwiftUI.Canvas (renderizado nativo), elementos visibles en ZStack con descarte por rectángulo extendido. Para V1 el filtro lineal es deliberado; un índice espacial o niveles de detalle se justifican con mediciones. Vista previa de enlace usa cajas derivadas de los elementos, no captura fotográfica. Gestos actuales: arrastrar fondo para pan, pinza centrada, arrastrar tarjeta, doble toque abrir. No se guardan cambios de cámara durante cada tick. No hay Metal.
+Transformación: screen = (world - cameraCenter) × scale + viewportCenter. Zoom 0.15…6. Pan en pantalla convertido a coordenadas mundo. Cuadrícula dibujada con SwiftUI.Canvas (renderizado nativo), elementos visibles en ZStack con descarte por rectángulo extendido. Para V1 el filtro lineal es deliberado; un índice espacial o niveles de detalle se justifican con mediciones. Vista previa de enlace usa cajas derivadas de los elementos, no captura fotográfica. Gestos actuales: arrastrar fondo para pan, pinza anclada al inicio del gesto, arrastrar tarjeta, doble toque abrir. No se guardan cambios de cámara durante cada tick. No hay Metal.
  
 ## Archivos y multimedia
 

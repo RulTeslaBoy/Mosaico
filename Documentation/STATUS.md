@@ -28,3 +28,7 @@ Se mantiene el esquema V1. Se ajustaron el aislamiento de la respuesta háptica,
 5. Medir canvas con 100/500/1000 elementos, imágenes grandes, rotación, memoria, jerarquía y accesibilidad.
 6. Añadir herramientas creativas (conectores, swatches, retículas, marcos, escritura) solo después de estabilidad.
 7. Configurar firma privada y TestFlight; no usar la alpha para almacenar información irremplazable.
+
+## Revisión visual del editor, el lienzo y el visor
+
+El borde de los bloques con vista previa pertenece a la fila. La pinza toma como referencia el punto inicial del gesto. La barra de zoom y los controles del GIF comparten iconos sin contornos circulares. Quick Look y AVKit mantienen sus controles nativos. La prueba de interfaz usa en Debug un GIF sintético de doce cuadros, una nota y un lienzo en memoria. Verificar en el artefacto de Actions las capturas del editor, del lienzo y del visor en ambos modos.

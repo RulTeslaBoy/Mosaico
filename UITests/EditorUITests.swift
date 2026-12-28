@@ -62,4 +62,42 @@ final class EditorUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    @MainActor func testCanvasAndGIF() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        func tap(_ name: String) {
+            let button = app.buttons[name].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), name)
+            button.tap()
+        }
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        for mode in ["Light", "Dark"] {
+            app.launchEnvironment = ["MOSAICO_UI_TEST": "1", "MOSAICO_FIXTURE": "1", "MOSAICO_APPEARANCE": mode]
+            app.launch()
+            let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Movimiento")).firstMatch
+            XCTAssertTrue(note.waitForExistence(timeout: 8))
+            note.tap()
+            tap("linkedBoard")
+            tap("Acercar")
+            tap("Alejar")
+            capture("Lienzo-" + mode)
+            tap("Cerrar")
+            tap("linkedAsset")
+            tap("Fotograma siguiente")
+            tap("Fotograma siguiente")
+            tap("Fotograma siguiente")
+            XCTAssertTrue(app.buttons["Extraer PNG"].waitForExistence(timeout: 5))
+            capture("Visor-" + mode)
+            tap("Extraer PNG")
+            XCTAssertTrue(app.buttons["Compartir"].waitForExistence(timeout: 5))
+            tap("Cerrar")
+            app.terminate()
+        }
+    }
 }
