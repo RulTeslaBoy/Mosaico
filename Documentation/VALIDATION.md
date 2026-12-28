@@ -74,3 +74,9 @@ CanvasArrangementTests comprueba grupos rígidos, rotación, separación, escala
 ## 0.4.0
 
 ProjectSearchTests cubre palabras en varios campos, fechas inclusivas y modos de arrastre. EditorUITests recorre proyectos, filtros, tarjetas y el selector de modo en ambas apariencias. Consultar Actions para el resultado del commit vigente. Los archivos de ejemplo solo se cargan en pruebas de interfaz con almacenamiento en memoria.
+
+## 0.4.1
+
+Xcode no pudo comprobar los tipos de la vista completa del lienzo en la primera ejecución. Tras separar el panel, la superficie y el menú, [Actions 52393748910](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52393748910) verificó 15aef4a con Xcode 26.6 y Swift 6.3.3. Pasaron 29 pruebas unitarias y 5 de interfaz, incluida la inmovilidad al arrastrar con candado. Compiló Release sin firma con el aviso previo de orientaciones. Las pruebas posteriores de pinza, casilla y tamaño se registran por separado en el PR #7.
+
+Ensayo en iPhone pendiente. Probar desde Fotos una imagen vertical, un PNG transparente, un GIF y un MOV. Comparar el GIF con el original, arrastrar desde Fotos con zoom distinto de 100 %, comprobar el lugar de caída y verificar la persistencia cerrando y reabriendo. Repetir una pinza iniciando el primer contacto dentro y fuera de un objeto.

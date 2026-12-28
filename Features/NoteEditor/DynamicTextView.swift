@@ -91,7 +91,11 @@ struct DynamicTextView: UIViewRepresentable {
         weak var points: UIBarButtonItem?
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
         func textViewDidBeginEditing(_ textView: UITextView) { updatePoints() }
-        private func updatePoints() { points?.title = "\(Int(currentFont.pointSize.rounded())) pt" }
+        private func updatePoints() {
+            let label = "\(Int(currentFont.pointSize.rounded())) pt"
+            points?.title = label
+            points?.accessibilityValue = label
+        }
         @objc func fontSize() {
             guard let view, view.markedTextRange == nil, let controller = view.window?.rootViewController else { return }
             var presenter = controller
