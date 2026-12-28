@@ -1,6 +1,13 @@
 # Validación
 
-## Entorno de entrega
+## Evidencia de GitHub Actions
+
+[Trabajo 161445615913](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52208212947/job/161445615913) del commit ae30239. Xcode 26.6 y Apple Swift 6.3.3 en modo Swift 6. El simulador iPhone 17 Pro Max con iOS 26.5 ejecutó siete pruebas unitarias y una de interfaz con cero fallos. Release para iOS genérico compiló sin firma. Esto no acredita instalación en hardware ni pruebas en el runtime 26.0.
+
+En el arranque Core Data recuperó la ruta de Application Support. La revisión posterior crea esa carpeta antes de abrir el almacén persistente y sustituye el estilo obsoleto done de UIKit por prominent. Revisar el resultado de cada commit en el [PR 1](https://github.com/RulTeslaBoy/Mosaico/pull/1). Otros avisos de la primera ejecución afectan a orientaciones, metadatos opcionales de App Intents y el entorno Node de Actions.
+
+
+## Entorno local original
 Linux sin Swift, Xcode ni SDK de iOS. No se ejecutaron compilaciones Swift, simulador, pruebas XCTest ni instalación. Se realizó revisión estática de estructura, configuración, empaquetado y script Python de selección del simulador.
 
 ## Revisión sobre el ZIP de 0.1.0
@@ -12,7 +19,7 @@ El archivo de origen no contiene historial Git, resultados xcresult ni logs de A
 - El workflow selecciona Xcode 26, registra versiones y dispositivos, y deja la firma predeterminada para el simulador. El build Release de dispositivo sigue sin firma.
 - Para validar, abre un pull request de la rama contra main o ejecuta el workflow manualmente sobre la rama. Comprueba el SHA de la ejecución, los resultados de ambos targets de pruebas y el build Release. Revisa ios-validation para diagnosticar fallos. Un push a la rama de revisión por sí solo no dispara este workflow.
 
-## Pruebas automatizadas incluidas (por ejecutar en CI)
+## Pruebas automatizadas incluidas
 - Orden con IDs y límites.
 - Transformación cámara mundo ↔ pantalla, zoom anclado y límites.
 - Rango de selección UTF-16.
@@ -39,4 +46,4 @@ El archivo de origen no contiene historial Git, resultados xcresult ni logs de A
 | Rendimiento | Instruments: tiempo de layout, main thread, memoria, frames por segundo |
 | Backup | pendiente; no usar como repositorio único hasta validar restore |
 
-No hay métricas medidas hasta recibir resultados de un entorno macOS o dispositivo.
+Faltan mediciones de rendimiento en dispositivo físico.

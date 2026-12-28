@@ -118,6 +118,11 @@ enum WorkspaceMigration: SchemaMigrationPlan {
 
 enum WorkspaceStore {
     @MainActor static func make(inMemory: Bool = false) throws -> ModelContainer {
+        if !inMemory {
+            // Ensure the default store has a parent on first launch.
+            _ = try FileManager.default.url(for: .applicationSupportDirectory,
+                                            in: .userDomainMask, appropriateFor: nil, create: true)
+        }
         let schema = Schema(versionedSchema: WorkspaceV1.self)
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
         return try ModelContainer(for: schema, migrationPlan: WorkspaceMigration.self, configurations: [config])

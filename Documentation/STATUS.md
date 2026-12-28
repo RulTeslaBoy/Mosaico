@@ -1,6 +1,6 @@
 # Estado de funcionalidades — 0.1.0-alpha
 
-«Implementado» significa código escrito, NO compilado o probado en dispositivo. No existe todavía una build certificada.
+El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
 | Módulo | Implementado en código | Pendiente / validación |
 |---|---|---|
@@ -13,15 +13,15 @@
 | GIF | conteo, slider, avance/retroceso, duración por frame, reproducción, velocidad, tira de miniaturas pausada, extracción PNG | onion skin, compositing disposal y transparencia, rendimiento/timing |
 | Datos | esquema V1, guardado local, SHA-256, vínculos no propietarios | backup/restauración portable, limpieza controlada de huérfanos y migración real V2 |
 | UX | UI en español, semántica sistema, modo claro/oscuro, Reduce Motion y algunas etiquetas accesibles | diseño final, icono App Store, VoiceOver completo, mediciones de rendimiento |
-| CI | XcodeGen, workflow macOS 26, pruebas unitarias/UI y build de dispositivo sin firma | primera ejecución real; configuración firma/TestFlight y pruebas manuales |
+| CI | XcodeGen, workflow macOS 26, pruebas unitarias/UI y build de dispositivo sin firma | validación de cambios posteriores, configuración firma/TestFlight y pruebas manuales |
 
 ## Revisión local de estabilización
 
-Se mantiene el esquema V1. Se ajustaron el aislamiento de la respuesta háptica, la selección de texto al borrar bloques, los movimientos fuera de rango y la cancelación del visor. Se reforzaron las pruebas Swift y la selección de Xcode. Pasaron cuatro pruebas Python con datos simulados. La aprobación de la fase sigue pendiente de Xcode y XCTest.
+Se mantiene el esquema V1. Se ajustaron el aislamiento de la respuesta háptica, la selección de texto al borrar bloques, los movimientos fuera de rango y la cancelación del visor. Se reforzaron las pruebas Swift y la selección de Xcode. Pasaron cuatro pruebas Python con datos simulados. Xcode y XCTest validaron ae30239 en CI.
 
 ## Roadmap de puertas de calidad
 
-1. Hacer que CI compile; resolver advertencias Swift 6 y ejecutar pruebas. No introducir funcionalidades adicionales hasta pasar.
+1. Conservar las pruebas de CI en verde y revisar los avisos de compilación en cada cambio.
 2. Probar editor en iPhone: texto corto/largo, chino IME, selección, teclado, 20+ bloques, retorno de lienzo, persistencia.
 3. Probar GIF variados (delays, transparencia, disposal, paletas, animaciones largas) y comparar frames con un decodificador de referencia. Implementar composición manual si ImageIO no ofrece frames completos correctos.
 4. Backup/restore verificado y manejo de errores de origen/destino. Añadir PhotosPicker e historial de acciones.

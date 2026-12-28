@@ -2,7 +2,7 @@
 
 Repositorio maestro **0.1.0-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
 
-**Estado:** código fuente inicial implementado, no compilado ni ejecutado en Xcode en el entorno de entrega (Linux). La primera ejecución de CI es una puerta de validación, no una instalación en iPhone.
+**Estado.** En la [ejecución 52208212947](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52208212947), el commit ae30239 superó ocho pruebas en simulador y compiló en Release sin firma. Falta validar en un iPhone físico.
 
 ## Revisión 0.1.0
 

@@ -32,7 +32,7 @@ struct DynamicTextView: UIViewRepresentable {
             UIBarButtonItem(title: "Negrita", style: .plain, target: context.coordinator, action: #selector(Coordinator.bold)),
             UIBarButtonItem(title: "Cursiva", style: .plain, target: context.coordinator, action: #selector(Coordinator.italic)),
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-            UIBarButtonItem(title: "Listo", style: .done, target: context.coordinator, action: #selector(Coordinator.done))
+            UIBarButtonItem(title: "Listo", style: .prominent, target: context.coordinator, action: #selector(Coordinator.done))
         ]
         view.inputAccessoryView = tools
         return view
