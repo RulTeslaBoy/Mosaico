@@ -1,0 +1,265 @@
+import SwiftUI
+import UIKit
+import QuickLook
+import AVKit
+import UniformTypeIdentifiers
+import Observation
+
+struct MediaRoute: Identifiable {
+    let asset: Asset
+    var id: UUID { asset.id }
+}
+
+struct AssetThumbnail: View {
+    let asset: Asset
+    var height: CGFloat
+    @State private var bitmap: DecodedImage?
+    @State private var failed = false
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .tertiarySystemFill))
+            if let bitmap {
+                Image(decorative: bitmap.image, scale: 1).resizable().scaledToFit()
+            } else if failed {
+                Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
+            } else { ProgressView() }
+        }
+        .frame(height: height).clipped()
+        .task(id: asset.id) {
+            bitmap = nil; failed = false
+            do {
+                let url = try AssetStorage.url(for: asset.relativePath)
+                let image = try await ImageDecoder.shared.frame(url, maxPixel: 640)
+                if !Task.isCancelled { bitmap = image }
+            } catch { if !Task.isCancelled { failed = true } }
+        }.accessibilityLabel(asset.originalName)
+    }
+}
+
+@MainActor @Observable final class MediaViewerModel {
+    var metadata: AnimationMetadata?
+    var bitmap: DecodedImage?
+    var index = 0
+    var playing = false
+    var speed = 1.0
+    var error: String?
+    var exportURL: URL?
+    private var request: Task<Void, Never>?
+    private var playback: Task<Void, Never>?
+    private var generation: UInt64 = 0
+    let url: URL
+    init(url: URL) { self.url = url }
+    func load() async {
+        do {
+            metadata = try await ImageDecoder.shared.metadata(url)
+            seek(0)
+        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+    func seek(_ desired: Int) {
+        pause()
+        guard let metadata else { return }
+        index = min(max(0, desired), metadata.count - 1)
+        exportURL = nil
+        generation &+= 1
+        let token = generation
+        let current = index
+        request?.cancel()
+        bitmap = nil
+        request = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let image = try await ImageDecoder.shared.frame(url, index: current)
+                if !Task.isCancelled && token == generation { bitmap = image }
+            } catch { if !Task.isCancelled && token == generation { self.error = error.localizedDescription } }
+        }
+    }
+    func play() {
+        guard let metadata, metadata.count > 1, !playing else { return }
+        request?.cancel(); generation &+= 1; playing = true; exportURL = nil
+        playback = Task { [weak self] in
+            guard let self else { return }
+            var next = index
+            while !Task.isCancelled && playing {
+                let start = ContinuousClock.now
+                do {
+                    let decoded = try await ImageDecoder.shared.frame(url, index: next)
+                    try Task.checkCancellation()
+                    index = next
+                    bitmap = decoded
+                    let delay = metadata.delays[next] / speed
+                    try await Task.sleep(until: start.advanced(by: .seconds(delay)), clock: .continuous)
+                    try Task.checkCancellation()
+                    next = (next + 1) % metadata.count
+                } catch {
+                    if !Task.isCancelled { self.error = error.localizedDescription; playing = false }
+                    break
+                }
+            }
+        }
+    }
+    func pause() { playing = false; playback?.cancel(); playback = nil }
+    func stop() { pause(); request?.cancel(); generation &+= 1 }
+    func exportFrame() async {
+        pause()
+        let chosen = index
+        do {
+            let file = try await ImageDecoder.shared.exportPNG(url, index: chosen)
+            if chosen == index { exportURL = file }
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct MediaViewerView: View {
+    @Environment(\.dismiss) private var dismiss
+    let asset: Asset
+    var body: some View {
+        Group {
+            if let url = try? AssetStorage.url(for: asset.relativePath) {
+                if UTType(asset.typeIdentifier)?.conforms(to: .image) == true {
+                    ImageInspector(url: url, name: asset.originalName)
+                } else if UTType(asset.typeIdentifier)?.conforms(to: .movie) == true {
+                    MoviePreview(url: url)
+                } else {
+                    DocumentPreview(url: url)
+                }
+            } else { ContentUnavailableView("Archivo no disponible", systemImage: "doc") }
+        }
+        .navigationTitle(asset.originalName).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+    }
+}
+
+private struct ImageInspector: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var model: MediaViewerModel
+    @State private var scale: CGFloat = 1
+    @GestureState private var magnification: CGFloat = 1
+    let url: URL
+    let name: String
+    init(url: URL, name: String) {
+        self.url = url; self.name = name
+        _model = State(initialValue: MediaViewerModel(url: url))
+    }
+    var body: some View {
+        VStack(spacing: 16) {
+            GeometryReader { geometry in
+                ZStack {
+                    Color(uiColor: .secondarySystemGroupedBackground)
+                    if let bitmap = model.bitmap {
+                        Image(decorative: bitmap.image, scale: 1).resizable().scaledToFit()
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .scaleEffect(min(max(1, scale * magnification), 5))
+                            .gesture(MagnifyGesture().updating($magnification) { value, state, _ in state = value.magnification }
+                                .onEnded { value in scale = min(max(1, scale * value.magnification), 5) })
+                            .onTapGesture(count: 2) { scale = 1 }
+                            .accessibilityLabel(name)
+                    } else if model.error != nil {
+                        DocumentPreview(url: url)
+                    } else { ProgressView() }
+                }.clipped()
+            }
+            if let meta = model.metadata {
+                HStack {
+                    Text("\(meta.width) × \(meta.height) px")
+                    Spacer()
+                    if meta.count > 1 { Text("\(meta.count) fotogramas") }
+                }.font(.caption).foregroundStyle(.secondary)
+                if meta.count > 1 {
+                    HStack {
+                        Text("Fotograma \(model.index + 1) de \(meta.count)")
+                        Spacer()
+                        Text("\(meta.elapsed(at: model.index), specifier: "%.2f") / \(meta.duration, specifier: "%.2f") s").monospacedDigit()
+                    }.font(.caption)
+                    Slider(value: Binding(get: { Double(model.index) }, set: { model.seek(Int($0.rounded())) }),
+                           in: 0...Double(meta.count - 1), step: 1).accessibilityLabel("Fotograma")
+                    HStack {
+                        Button { model.seek(0) } label: { Image(systemName: "backward.end.fill") }.accessibilityLabel("Primer fotograma")
+                        Spacer()
+                        Button { model.seek(model.index - 1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Fotograma anterior")
+                        Spacer()
+                        Button { model.playing ? model.pause() : model.play() } label: { Image(systemName: model.playing ? "pause.circle.fill" : "play.circle.fill").font(.largeTitle) }
+                            .accessibilityLabel(model.playing ? "Pausa" : "Reproducir")
+                        Spacer()
+                        Button { model.seek(model.index + 1) } label: { Image(systemName: "chevron.right") }.accessibilityLabel("Fotograma siguiente")
+                        Spacer()
+                        Button { model.seek(meta.count - 1) } label: { Image(systemName: "forward.end.fill") }.accessibilityLabel("Último fotograma")
+                    }.font(.title3)
+                    // Lazy frame strip; suppress thumbnail decoding while playing.
+                    if !model.playing {
+                        ScrollView(.horizontal) {
+                            LazyHStack(spacing: 6) {
+                                ForEach(0..<meta.count, id: \.self) { frame in
+                                    Button { model.seek(frame) } label: {
+                                        FrameThumbnail(url: url, index: frame, selected: model.index == frame)
+                                    }.buttonStyle(.plain)
+                                }
+                            }
+                        }.frame(height: 72)
+                    }
+                    HStack {
+                        Picker("Velocidad", selection: $model.speed) {
+                            ForEach([0.25, 0.5, 1.0, 2.0], id: \.self) { Text("\($0, specifier: "%g")×").tag($0) }
+                        }.pickerStyle(.segmented)
+                    }
+                    Text("Duración del fotograma: \(meta.delays[model.index] * 1000, specifier: "%.0f") ms").font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Extraer PNG", systemImage: "square.and.arrow.down") { Task { await model.exportFrame() } }
+                    if let url = model.exportURL { ShareLink(item: url) { Label("Compartir", systemImage: "square.and.arrow.up") } }
+                }.buttonStyle(.bordered)
+            }
+            if let error = model.error { Text(error).font(.caption).foregroundStyle(.secondary) }
+        }.padding().task { await model.load() }
+            .onDisappear { model.stop() }
+            .onChange(of: phase) { _, phase in if phase != .active { model.pause() } }
+    }
+}
+
+private struct FrameThumbnail: View {
+    let url: URL
+    let index: Int
+    let selected: Bool
+    @State private var bitmap: DecodedImage?
+    var body: some View {
+        VStack(spacing: 3) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 5).fill(Color(uiColor: .tertiarySystemFill))
+                if let bitmap { Image(decorative: bitmap.image, scale: 1).resizable().scaledToFit() }
+                else { Image(systemName: "photo").foregroundStyle(.secondary) }
+            }.frame(width: 52, height: 43).clipShape(RoundedRectangle(cornerRadius: 5))
+                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Design.accent : .clear, lineWidth: 2) }
+            Text("\(index + 1)").font(.caption2).monospacedDigit()
+        }
+        .accessibilityLabel("Fotograma \(index + 1)")
+        .task(id: index) {
+            do {
+                let decoded = try await ImageDecoder.shared.frame(url, index: index, maxPixel: 100)
+                if !Task.isCancelled { bitmap = decoded }
+            } catch { /* placeholder remains */ }
+        }
+        .onDisappear { bitmap = nil }
+    }
+}
+
+private struct MoviePreview: View {
+    @State private var player: AVPlayer
+    init(url: URL) { _player = State(initialValue: AVPlayer(url: url)) }
+    var body: some View { VideoPlayer(player: player).onDisappear { player.pause() } }
+}
+
+struct DocumentPreview: UIViewControllerRepresentable {
+    let url: URL
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController(); controller.dataSource = context.coordinator; return controller
+    }
+    func updateUIViewController(_ controller: QLPreviewController, context: Context) {
+        if context.coordinator.url != url { context.coordinator.url = url; controller.reloadData() }
+    }
+    @MainActor final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var url: URL
+        init(url: URL) { self.url = url }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> any QLPreviewItem { url as NSURL }
+    }
+}

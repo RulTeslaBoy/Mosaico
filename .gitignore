@@ -1,0 +1,13 @@
+.DS_Store
+DerivedData/
+DerivedDevice/
+Artifacts/
+*.xcuserstate
+xcuserdata/
+Mosaico.xcodeproj/
+*.ipa
+*.p12
+*.mobileprovision
+*.p8
+.env
+__pycache__/

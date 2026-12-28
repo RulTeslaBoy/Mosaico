@@ -1,0 +1,53 @@
+name: iOS — compile and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Xcode
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcodebuild -version | grep -E '^Xcode 26\.'
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen version
+          xcodegen generate
+      - name: Select iOS 26 simulator
+        id: simulator
+        run: |
+          python3 scripts/select_simulator.py >> "$GITHUB_OUTPUT"
+      - name: Build and test
+        run: |
+          set -o pipefail
+          mkdir -p Artifacts
+          xcodebuild -project Mosaico.xcodeproj -scheme Mosaico -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" \
+            -derivedDataPath DerivedData -resultBundlePath Artifacts/Tests.xcresult \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | tee Artifacts/test.log
+      - name: Compile device target (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project Mosaico.xcodeproj -scheme Mosaico -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath DerivedDevice \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee Artifacts/device-build.log
+      - name: Save logs and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-validation
+          path: Artifacts/
+          if-no-files-found: warn
+          retention-days: 14
