@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g id="Estrella">
+  <g id="Punta-1">
+    <polygon id="Tesela-1" fill="#ED172A" points="506.000,482.000 506.000,76.000 435.000,311.000"/>
+    <polygon id="Tesela-2" fill="#CE0E1B" points="518.000,482.000 518.000,76.000 589.000,311.000"/>
+  </g>
+  <g id="Punta-2">
+    <polygon id="Tesela-3" fill="#ED172A" points="528.971,486.544 754.538,260.977 599.681,315.424"/>
+    <polygon id="Tesela-4" fill="#CE0E1B" points="537.456,495.029 763.023,269.462 708.576,424.319"/>
+  </g>
+  <g id="Punta-3">
+    <polygon id="Tesela-5" fill="#ED172A" points="542.000,506.000 948.000,506.000 713.000,435.000"/>
+    <polygon id="Tesela-6" fill="#CE0E1B" points="542.000,518.000 948.000,518.000 713.000,589.000"/>
+  </g>
+  <g id="Punta-4">
+    <polygon id="Tesela-7" fill="#ED172A" points="537.456,528.971 763.023,754.538 708.576,599.681"/>
+    <polygon id="Tesela-8" fill="#CE0E1B" points="528.971,537.456 754.538,763.023 599.681,708.576"/>
+  </g>
+  <g id="Punta-5">
+    <polygon id="Tesela-9" fill="#ED172A" points="518.000,542.000 518.000,948.000 589.000,713.000"/>
+    <polygon id="Tesela-10" fill="#CE0E1B" points="506.000,542.000 506.000,948.000 435.000,713.000"/>
+  </g>
+  <g id="Punta-6">
+    <polygon id="Tesela-11" fill="#ED172A" points="495.029,537.456 269.462,763.023 424.319,708.576"/>
+    <polygon id="Tesela-12" fill="#CE0E1B" points="486.544,528.971 260.977,754.538 315.424,599.681"/>
+  </g>
+  <g id="Punta-7">
+    <polygon id="Tesela-13" fill="#ED172A" points="482.000,518.000 76.000,518.000 311.000,589.000"/>
+    <polygon id="Tesela-14" fill="#CE0E1B" points="482.000,506.000 76.000,506.000 311.000,435.000"/>
+  </g>
+  <g id="Punta-8">
+    <polygon id="Tesela-15" fill="#ED172A" points="486.544,495.029 260.977,269.462 315.424,424.319"/>
+    <polygon id="Tesela-16" fill="#CE0E1B" points="495.029,486.544 269.462,260.977 424.319,315.424"/>
+  </g>
+</g>
+</svg>

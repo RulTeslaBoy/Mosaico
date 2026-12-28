@@ -172,7 +172,15 @@ struct LibraryView: View {
             .navigationDestination(for: Destination.self) { destination in
                 switch destination {
                 case .project(let id):
-                    projectIndex(id)
+                    if let project = folders.first(where: { $0.id == id }) {
+                        ProjectContents(project: project, pages: notes, boards: boards) { item in
+                            switch item {
+                            case .note(let id): route.append(Destination.note(id))
+                            case .board(let id): route.append(Destination.board(id))
+                            case .block(let note, let block): route.append(Destination.block(note, block))
+                            }
+                        }
+                    }
                 case .block(let noteID, let blockID):
                     if let note = notes.first(where: { $0.id == noteID }) {
                         NoteEditorView(note: note, initialBlock: blockID)
@@ -187,15 +195,12 @@ struct LibraryView: View {
             }
             .alert("¿Borrar proyecto?", isPresented: Binding(get: { pendingRemoval != nil },
                 set: { if !$0 { pendingRemoval = nil } }), presenting: pendingRemoval) { project in
-                Button("Borrar proyecto", role: .destructive) {
-                    for note in notes where note.folderID == project.id { note.folderID = nil }
-                    for board in boards where board.folderID == project.id { board.folderID = nil }
-                    folder = nil
-                    context.delete(project)
-                    save()
-                }
+                Button("Borrar solo proyecto") { remove(project, mode: .folderOnly) }
+                Button("Borrar proyecto y contenido", role: .destructive) { remove(project, mode: .everything) }
                 Button("Cancelar", role: .cancel) {}
-            } message: { _ in Text("Las notas y los lienzos se conservarán en Todos.") }
+            } message: { _ in
+                Text("Borrar solo el proyecto conserva sus documentos en Todos. Borrar el contenido elimina sus notas, bloques y lienzos sin posibilidad de deshacer. Los archivos originales y los lienzos usados fuera del proyecto se conservan.")
+            }
             .alert("Nuevo proyecto", isPresented: $newFolder) {
                 TextField("Nombre", text: $folderName)
                 Button("Crear") {
@@ -215,42 +220,11 @@ struct LibraryView: View {
         folder = project.id
         route.append(Destination.project(project.id))
     }
-    private func projectIndex(_ id: UUID) -> some View {
-        let pages = notes.filter { $0.folderID == id }
-        let canvases = boards.filter { $0.folderID == id }
-        return List {
-            ForEach(pages) { note in
-                Section {
-                    Button { route.append(Destination.note(note.id)) } label: {
-                        Label(note.title, systemImage: "doc.text").font(.headline)
-                    }
-                    ForEach(note.blocks.sorted { $0.sortOrder < $1.sortOrder }) { block in
-                        Button {
-                            if let target = block.targetBoardID, boards.contains(where: { $0.id == target }) {
-                                route.append(Destination.board(target))
-                            } else { route.append(Destination.block(note.id, block.id)) }
-                        } label: {
-                            Text(blockName(block)).lineLimit(2).foregroundStyle(Design.ink)
-                        }
-                    }
-                }
-            }
-            if !canvases.isEmpty {
-                Section("Lienzos") {
-                    ForEach(canvases) { board in
-                        Button(board.title, systemImage: "square.dashed") { route.append(Destination.board(board.id)) }
-                    }
-                }
-            }
-        }.listStyle(.plain).navigationTitle(folders.first { $0.id == id }?.name ?? "Bloques")
-            .overlay {
-                if pages.isEmpty && canvases.isEmpty { ContentUnavailableView("Proyecto vacío", systemImage: "folder") }
-            }
-    }
-    private func blockName(_ block: Block) -> String {
-        if let board = boards.first(where: { $0.id == block.targetBoardID }) { return board.title }
-        if let asset = AssetRepository.find(block.assetID, context: context) { return asset.originalName }
-        return block.text.isEmpty ? "Bloque vacío" : String(block.text.prefix(120))
+    private func remove(_ project: Folder, mode: ProjectRemoval.Mode) {
+        do {
+            try ProjectRemoval.apply(project, mode: mode, context: context)
+            folder = nil
+        } catch { self.error = error.localizedDescription }
     }
     private func save() { do { try context.save() } catch { self.error = error.localizedDescription } }
     private func createNote() {

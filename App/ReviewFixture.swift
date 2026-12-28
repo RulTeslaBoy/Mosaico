@@ -60,6 +60,7 @@ import ImageIO
         let note = Note(title: "Movimiento", folderID: studio.id)
         context.insert(note)
         let model = NoteEditorModel(note: note)
+        NoteEditorModel(note: palette).append(.text, context: context).text = "Secuencia de doce fotogramas"
         model.append(.canvas, context: context, board: board)
         model.append(.image, context: context, asset: asset)
         try context.save()

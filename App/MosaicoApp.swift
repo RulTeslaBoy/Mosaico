@@ -22,6 +22,7 @@ import SwiftData
             switch result {
             case .success(let container):
                 LibraryView().modelContainer(container).tint(Design.accent)
+                    .overlay { LaunchStar() }
                     #if DEBUG
                     .preferredColorScheme(testAppearance)
                     #endif
@@ -41,4 +42,27 @@ import SwiftData
         }
     }
     #endif
+}
+
+private struct LaunchStar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var expanded = false
+    @State private var visible = true
+    var body: some View {
+        if visible {
+            ZStack {
+                Design.paper.ignoresSafeArea()
+                Image("LaunchStar").resizable().scaledToFit().frame(width: 136, height: 136)
+                    .scaleEffect(expanded || reduced ? 1 : 0.72)
+                    .rotationEffect(.degrees(expanded || reduced ? 0 : -22.5))
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+            .transition(.opacity)
+            .task {
+                withAnimation(reduced ? nil : .easeOut(duration: 0.36)) { expanded = true }
+                try? await Task.sleep(for: .milliseconds(reduced ? 160 : 470))
+                withAnimation(.easeOut(duration: 0.18)) { visible = false }
+            }
+        }
+    }
 }

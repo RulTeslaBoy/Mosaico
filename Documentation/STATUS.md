@@ -1,4 +1,4 @@
-# Estado de funcionalidades — 0.4.1-alpha
+# Estado de funcionalidades — 1.0.0 en revisión
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
@@ -56,3 +56,7 @@ Selector de Fotos, arrastre al lienzo, imágenes sin fondo añadido, acceso al v
 ## Identidad visual · 0.4.1 (8)
 
 Icono de estrella de ocho puntas en dos rojos sobre blanco. Se usa el mismo recurso base para ambos modos. La prueba de integración comprueba el icono principal del paquete generado.
+
+## 1.0.0 (9) en revisión
+
+Índice por tipo, borrado múltiple y de proyecto con confirmación. Se retiran los vínculos locales al quitar un lienzo propio. Los externos se conservan. El índice cuenta cada lienzo propio una sola vez. Teclado compacto y continuación de tareas. La estrella del catálogo aparece al iniciar la vista raíz con una transición breve que respeta Reducir movimiento. Pendiente validar en dispositivo físico y comprobar el flujo de copia de seguridad antes de usar datos irremplazables.
