@@ -66,10 +66,13 @@ struct CanvasView: View {
         model.save(context)
     }
     private var poses: [UUID: ObjectPose] {
-        Dictionary(uniqueKeysWithValues: board.objects.map { ($0.id, $0.pose) })
+        Dictionary(uniqueKeysWithValues: board.elements.compactMap { item -> (UUID, ObjectPose)? in
+            guard ElementKind(rawValue: item.kindRaw) != nil else { return nil }
+            return (item.id, item.pose)
+        })
     }
     private func commit(_ result: CanvasTransform) {
-        for item in board.objects {
+        for item in board.elements {
             if let pose = result.poses[item.id] { item.apply(pose) }
         }
         model.save(context)
@@ -199,8 +202,45 @@ struct CanvasView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var duplicateButton: some View {
+        Button("Duplicar", systemImage: "plus.square.on.square") {
+            selected = model.duplicate(selected, context: context)
+            Design.tick()
+        }
+    }
+
+    private var arrangementMenu: some View {
+        let layout = CanvasArrangement(poses: poses.filter { selected.contains($0.key) },
+                                       groups: board.relations.filter { $0.kind == .group }.map(\.members))
+        return Menu("Alinear y distribuir", systemImage: "align.horizontal.left") {
+            Section("Horizontal") {
+                arrangeButton("Izquierda", layout, .horizontal, .start)
+                arrangeButton("Centro horizontal", layout, .horizontal, .center)
+                arrangeButton("Derecha", layout, .horizontal, .end)
+                arrangeButton("Distribuir horizontalmente", layout, .horizontal, .spacing)
+            }
+            Section("Vertical") {
+                arrangeButton("Arriba", layout, .vertical, .start)
+                arrangeButton("Centro vertical", layout, .vertical, .center)
+                arrangeButton("Abajo", layout, .vertical, .end)
+                arrangeButton("Distribuir verticalmente", layout, .vertical, .spacing)
+            }
+        }.disabled(layout.count < 2)
+    }
+
+    private func arrangeButton(_ title: String, _ layout: CanvasArrangement,
+                               _ axis: CanvasArrangement.Axis, _ mode: CanvasArrangement.Mode) -> some View {
+        Button(title) {
+            let result = CanvasTransform(poses: layout.adjusted(axis, mode), vertical: nil, horizontal: nil)
+            withAnimation(Design.motion(reduced: reduceMotion)) { commit(result) }
+            Design.tick()
+        }.disabled(mode == .spacing && layout.count < 3)
+    }
+
     private var selectionMenu: some View {
         Menu {
+            duplicateButton
+            arrangementMenu
             Button("Agrupar", systemImage: "square.stack") {
                 model.link(.group, ids: selected, context: context)
                 multiple = false
@@ -249,6 +289,7 @@ struct CanvasView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
+            let objects = board.objects
             let anchor = CGPoint(x: size.width / 2, y: size.height / 2)
             let camera = model.camera.panned(pan).zoomed(pinch?.magnification ?? 1,
                 anchor: pinch?.startLocation ?? anchor, viewport: size)
@@ -263,7 +304,7 @@ struct CanvasView: View {
                             model.camera = model.camera.panned(value.translation); model.save(context)
                         })
                 ConnectorOverlay(relations: board.relations, poses: displayed, camera: camera, size: size)
-                ForEach(board.objects) { item in
+                ForEach(objects) { item in
                     let pose = transform?.poses[item.id] ?? item.pose
                     let active = selected.contains(item.id) || transform?.poses[item.id] != nil
                     if camera.visibleRect(viewport: size).intersects(pose.bounds) || active {
@@ -283,7 +324,7 @@ struct CanvasView: View {
                     }
                 }
                 guides(camera, size)
-                if let item = board.objects.first(where: { selected.contains($0.id) }) { handles(item, camera, size) }
+                if let item = objects.first(where: { selected.contains($0.id) }) { handles(item, camera, size) }
             }
             .coordinateSpace(name: plane)
             .clipped()
@@ -294,7 +335,7 @@ struct CanvasView: View {
                 })
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
-                    ArchiveMark(number: selected.isEmpty ? board.objects.count : selected.count,
+                    ArchiveMark(number: selected.isEmpty ? objects.count : selected.count,
                                 title: selected.isEmpty ? "Objetos" : "Selección")
                         .accessibilityIdentifier("canvas.selection")
                     HStack(spacing: 0) {
@@ -312,6 +353,7 @@ struct CanvasView: View {
                                 if item.kindRaw == ElementKind.text.rawValue { editing = item }
                                 else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
                             }
+                            duplicateButton
                             Button("Agrandar", systemImage: "plus.magnifyingglass") { item.width = min(3000, item.width * 1.2); item.height = min(3000, item.height * 1.2); model.save(context) }
                             Button("Reducir", systemImage: "minus.magnifyingglass") { item.width = max(60, item.width / 1.2); item.height = max(40, item.height / 1.2); model.save(context) }
                             Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.objects.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
