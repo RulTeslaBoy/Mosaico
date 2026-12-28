@@ -33,7 +33,8 @@ struct CanvasView: View {
     var presented: Bool
     @State private var model: CanvasModel
     @GestureState private var pan: CGSize = .zero
-    @GestureState private var pinch: CGFloat = 1
+    @GestureState private var pinch: MagnifyGesture.Value?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selected: UUID?
     @State private var editing: BoardElement?
     @State private var importing = false
@@ -45,14 +46,22 @@ struct CanvasView: View {
         self.board = board; self.presented = presented
         _model = State(initialValue: CanvasModel(board: board))
     }
+    private func adjustZoom(_ factor: CGFloat, _ size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        withAnimation(Design.motion(reduced: reduceMotion)) {
+            model.camera = model.camera.zoomed(factor, anchor: center, viewport: size)
+        }
+        model.save(context)
+    }
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
             let anchor = CGPoint(x: size.width / 2, y: size.height / 2)
-            let camera = model.camera.panned(pan).zoomed(pinch, anchor: anchor, viewport: size)
+            let camera = model.camera.panned(pan).zoomed(pinch?.magnification ?? 1,
+                anchor: pinch?.startLocation ?? anchor, viewport: size)
             ZStack {
                 DotGrid(camera: camera)
-                    .background(Color(uiColor: .systemGroupedBackground))
+                    .background(Design.paper)
                     .contentShape(Rectangle())
                     .onTapGesture { selected = nil }
                     .gesture(DragGesture(minimumDistance: 3)
@@ -79,15 +88,17 @@ struct CanvasView: View {
             }
             .clipped()
             .simultaneousGesture(MagnifyGesture()
-                .updating($pinch) { value, state, _ in state = value.magnification }
+                .updating($pinch) { value, state, _ in state = value }
                 .onEnded { value in
-                    model.camera = model.camera.zoomed(value.magnification, anchor: anchor, viewport: size); model.save(context)
+                    model.camera = model.camera.zoomed(value.magnification, anchor: value.startLocation, viewport: size); model.save(context)
                 })
             .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 12) {
-                    Button { let item = model.add(kind: .text, context: context); selected = item.id; editing = item } label: { Image(systemName: "text.badge.plus") }
+                VStack(spacing: 4) {
+                    ArchiveMark(number: board.elements.count, title: board.elements.count == 1 ? "Objeto" : "Objetos")
+                    HStack(spacing: 0) {
+                    Button { let item = model.add(kind: .text, context: context); selected = item.id; editing = item } label: { ToolGlyph(symbol: "textformat") }
                         .accessibilityLabel("Añadir tarjeta")
-                    Button { importing = true } label: { Image(systemName: "photo.badge.plus") }.accessibilityLabel("Importar imagen").disabled(busy)
+                    Button { importing = true } label: { ToolGlyph(symbol: "photo.badge.plus") }.accessibilityLabel("Importar imagen").disabled(busy)
                     Spacer()
                     if let item = board.elements.first(where: { $0.id == selected }) {
                         Menu {
@@ -99,12 +110,24 @@ struct CanvasView: View {
                             Button("Reducir", systemImage: "minus.magnifyingglass") { item.width = max(60, item.width / 1.2); item.height = max(40, item.height / 1.2); model.save(context) }
                             Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.elements.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
                             Button("Eliminar", systemImage: "trash", role: .destructive) { context.delete(item); selected = nil; model.save(context) }
-                        } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Opciones de objeto")
+                        } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de objeto")
                     }
-                    Button { model.camera = CanvasCamera(); model.save(context) } label: {
-                        Text("\(Int(model.camera.scale * 100))%").monospacedDigit().font(.subheadline)
+                    Spacer(minLength: 2)
+                    Button { adjustZoom(0.8, size) } label: { ToolGlyph(symbol: "minus") }
+                        .accessibilityLabel("Alejar")
+                    Button {
+                        withAnimation(Design.motion(reduced: reduceMotion)) { model.camera = CanvasCamera() }
+                        model.save(context)
+                    } label: {
+                        Text("\(Int((camera.scale * 100).rounded()))%")
+                            .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                            .frame(minWidth: 48, minHeight: 44)
                     }.accessibilityLabel("Restablecer cámara")
-                }.font(.title3).padding(14).background(.regularMaterial)
+                    Button { adjustZoom(1.25, size) } label: { ToolGlyph(symbol: "plus") }
+                        .accessibilityLabel("Acercar")
+                    }.buttonStyle(.borderless)
+                }.padding(.horizontal, 16).padding(.top, 10).background(Design.paper)
+                    .overlay(alignment: .top) { Divider() }
             }
         }
         .navigationTitle(board.title).navigationBarTitleDisplayMode(.inline)
@@ -167,12 +190,17 @@ private struct CanvasItemView: View {
     var body: some View {
         Group {
             if let asset { AssetThumbnail(asset: asset, height: item.height) }
-            else { Text(item.text).font(.body).foregroundStyle(.primary).padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
+            else {
+                VStack(alignment: .leading, spacing: 9) {
+                    Rectangle().fill(Design.accent).frame(width: 24, height: 3)
+                    Text(item.text).font(.body).foregroundStyle(Design.ink)
+                }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
         }
         .frame(width: item.width, height: item.height)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .background(Design.paper)
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Design.accent : .secondary.opacity(0.20), lineWidth: selected ? 2 : 1) }
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Design.accent : Design.rule, lineWidth: selected ? 2 : 1) }
         .rotationEffect(.degrees(item.rotation))
         .scaleEffect(camera.scale)
         .position(camera.screen(CGPoint(x: item.x, y: item.y), viewport: size))
@@ -206,6 +234,7 @@ struct DotGrid: View {
 }
 
 struct CanvasPreview: View {
+    @Environment(\.modelContext) private var context
     let board: Board
     var body: some View {
         GeometryReader { geo in
@@ -220,13 +249,23 @@ struct CanvasPreview: View {
             ZStack {
                 DotGrid(camera: camera)
                 ForEach(items.sorted(by: { $0.zIndex < $1.zIndex })) { item in
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(item.kindRaw == ElementKind.image.rawValue ? Design.accent.opacity(0.45) : Color(uiColor: .secondarySystemGroupedBackground))
-                        .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(.secondary.opacity(0.3)) }
-                        .frame(width: max(1, item.width * camera.scale), height: max(1, item.height * camera.scale))
+                    let height = max(1, item.height * camera.scale)
+                    Group {
+                        if items.count <= 24, let asset = AssetRepository.find(item.assetID, context: context) {
+                            AssetThumbnail(asset: asset, height: height)
+                        } else {
+                            Rectangle().fill(Design.ink.opacity(0.09))
+                                .overlay(alignment: .topLeading) {
+                                    Rectangle().fill(Design.accent).frame(width: min(12, item.width * camera.scale), height: 2)
+                                }
+                        }
+                    }
+                        .frame(width: max(1, item.width * camera.scale), height: height)
+                        .clipped()
+                        .rotationEffect(.degrees(item.rotation))
                         .position(camera.screen(CGPoint(x: item.x, y: item.y), viewport: size))
                 }
             }
-        }.background(Color(uiColor: .systemGroupedBackground)).accessibilityHidden(true)
+        }.background(Design.paper).accessibilityHidden(true)
     }
 }

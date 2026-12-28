@@ -35,26 +35,24 @@ struct LibraryView: View {
                         }
                     }
                 }
-                Section("Notas") {
-                    ForEach(filteredNotes) { note in
+                Section {
+                    ForEach(Array(filteredNotes.enumerated()), id: \.element.id) { index, note in
                         Button { route.append(Destination.note(note.id)) } label: {
-                            Label { VStack(alignment: .leading, spacing: 4) {
-                                Text(note.title.isEmpty ? "Sin título" : note.title).font(.headline)
-                                Text(note.updatedAt, style: .relative).font(.caption).foregroundStyle(.secondary)
-                            } } icon: { Image(systemName: "doc.text").foregroundStyle(Design.accent) }
-                        }.buttonStyle(.plain)
+                            FileRow(index: index, title: note.title, date: note.updatedAt)
+                        }.buttonStyle(.plain).listRowSeparator(.hidden).listRowInsets(EdgeInsets())
                     }
                     if filteredNotes.isEmpty { Text("Sin notas").foregroundStyle(.secondary) }
-                }
-                Section("Lienzos") {
-                    ForEach(filteredBoards) { board in
+                } header: { ArchiveMark(number: 1, title: "Notas").textCase(nil) }
+                Section {
+                    ForEach(Array(filteredBoards.enumerated()), id: \.element.id) { index, board in
                         Button { route.append(Destination.board(board.id)) } label: {
-                            Label(board.title, systemImage: "square.dashed")
-                        }.buttonStyle(.plain)
+                            FileRow(index: index, title: board.title, date: board.updatedAt)
+                        }.buttonStyle(.plain).listRowSeparator(.hidden).listRowInsets(EdgeInsets())
                     }
                     if filteredBoards.isEmpty { Text("Sin lienzos").foregroundStyle(.secondary) }
-                }
+                } header: { ArchiveMark(number: 2, title: "Lienzos").textCase(nil) }
             }
+            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Design.paper)
             .navigationTitle("Mosaico")
             .searchable(text: $search, prompt: "Buscar notas y lienzos")
             .toolbar {
@@ -102,5 +100,39 @@ struct LibraryView: View {
     private func createBoard() {
         let board = Board(folderID: folder); context.insert(board)
         save(); route.append(Destination.board(board.id))
+    }
+}
+
+private struct FileRow: View {
+    let index: Int
+    let title: String
+    let date: Date
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(String(format: "%03d", index + 1))
+                .font(.system(.caption, design: .monospaced, weight: .bold))
+                .foregroundStyle(Design.paper)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(Design.ink, in: TabShape())
+            Text(title.isEmpty ? "Sin título" : title).font(.headline).lineLimit(2)
+            Spacer(minLength: 0)
+            Text(date, format: .dateTime.day().month(.twoDigits))
+                .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 13).padding(.horizontal, 10)
+        .background(Design.paper).overlay(alignment: .bottom) { Divider() }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct TabShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0,y: rect.height))
+        path.addLine(to: CGPoint(x: 7,y: 0))
+        path.addLine(to: CGPoint(x: rect.width-7,y: 0))
+        path.addLine(to: CGPoint(x: rect.width,y: rect.height))
+        path.closeSubpath()
+        return path
     }
 }

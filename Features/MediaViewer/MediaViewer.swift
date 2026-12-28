@@ -153,6 +153,8 @@ struct MediaViewerView: View {
 private struct ImageInspector: View {
     @Environment(\.scenePhase) private var phase
     @State private var model: MediaViewerModel
+    @Environment(\.verticalSizeClass) private var vertical
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scale: CGFloat = 1
     @GestureState private var magnification: CGFloat = 1
     let url: URL
@@ -162,10 +164,27 @@ private struct ImageInspector: View {
         _model = State(initialValue: MediaViewerModel(url: url))
     }
     var body: some View {
-        VStack(spacing: 16) {
+        GeometryReader { proxy in
+            let compact = vertical == .compact
+            let layout = compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 12))
+            layout {
+                artwork.frame(minHeight: compact ? 100 : proxy.size.height * 0.33)
+                ScrollView {
+                    if let meta = model.metadata { controls(meta) }
+                    if let error = model.error { Text(error).font(.caption).foregroundStyle(.secondary) }
+                }.scrollBounceBehavior(.basedOnSize)
+                    .frame(width: compact ? min(proxy.size.width * 0.47, 400) : nil)
+                    .frame(maxHeight: compact ? .infinity : model.metadata?.count == 1 ? 112 : 386)
+            }.padding(.horizontal, 16).padding(.vertical, 8)
+        }.background(Design.paper).task { await model.load() }
+            .onDisappear { model.stop() }
+            .onChange(of: phase) { _, phase in if phase != .active { model.pause() } }
+    }
+
+    private var artwork: some View {
             GeometryReader { geometry in
                 ZStack {
-                    Color(uiColor: .secondarySystemGroupedBackground)
+                    Design.ink.opacity(0.045)
                     if let bitmap = model.bitmap {
                         Image(decorative: bitmap.image, scale: 1).resizable().scaledToFit()
                             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -179,60 +198,83 @@ private struct ImageInspector: View {
                     } else { ProgressView() }
                 }.clipped()
             }
-            if let meta = model.metadata {
-                HStack {
-                    Text("\(meta.width) × \(meta.height) px")
-                    Spacer()
-                    if meta.count > 1 { Text("\(meta.count) fotogramas") }
-                }.font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func controls(_ meta: AnimationMetadata) -> some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
                 if meta.count > 1 {
-                    HStack {
-                        Text("Fotograma \(model.index + 1) de \(meta.count)")
-                        Spacer()
-                        Text("\(meta.elapsed(at: model.index), specifier: "%.2f") / \(meta.duration, specifier: "%.2f") s").monospacedDigit()
-                    }.font(.caption)
+                    ArchiveMark(number: model.index + 1, title: "de " + String(meta.count))
+                }
+                Text("\(meta.width) × \(meta.height) px").fixedSize()
+            }.font(.system(.caption, design: .monospaced))
+            if meta.count > 1 {
+                filmstrip(meta)
+                VStack(spacing: 0) {
                     Slider(value: Binding(get: { Double(model.index) }, set: { model.seek(Int($0.rounded())) }),
                            in: 0...Double(meta.count - 1), step: 1).accessibilityLabel("Fotograma")
                     HStack {
-                        Button { model.seek(0) } label: { Image(systemName: "backward.end.fill") }.accessibilityLabel("Primer fotograma")
+                        Text("\(meta.elapsed(at: model.index), specifier: "%.2f") / \(meta.duration, specifier: "%.2f") s")
                         Spacer()
-                        Button { model.seek(model.index - 1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Fotograma anterior")
-                        Spacer()
-                        Button { model.playing ? model.pause() : model.play() } label: { Image(systemName: model.playing ? "pause.circle.fill" : "play.circle.fill").font(.largeTitle) }
-                            .accessibilityLabel(model.playing ? "Pausa" : "Reproducir")
-                        Spacer()
-                        Button { model.seek(model.index + 1) } label: { Image(systemName: "chevron.right") }.accessibilityLabel("Fotograma siguiente")
-                        Spacer()
-                        Button { model.seek(meta.count - 1) } label: { Image(systemName: "forward.end.fill") }.accessibilityLabel("Último fotograma")
-                    }.font(.title3)
-                    // Lazy frame strip; suppress thumbnail decoding while playing.
-                    if !model.playing {
-                        ScrollView(.horizontal) {
-                            LazyHStack(spacing: 6) {
-                                ForEach(0..<meta.count, id: \.self) { frame in
-                                    Button { model.seek(frame) } label: {
-                                        FrameThumbnail(url: url, index: frame, selected: model.index == frame)
-                                    }.buttonStyle(.plain)
-                                }
-                            }
-                        }.frame(height: 72)
-                    }
-                    HStack {
-                        Picker("Velocidad", selection: $model.speed) {
-                            ForEach([0.25, 0.5, 1.0, 2.0], id: \.self) { Text("\($0, specifier: "%g")×").tag($0) }
-                        }.pickerStyle(.segmented)
-                    }
-                    Text("Duración del fotograma: \(meta.delays[model.index] * 1000, specifier: "%.0f") ms").font(.caption).foregroundStyle(.secondary)
+                        Text("\(meta.delays[model.index] * 1000, specifier: "%.0f") ms")
+                    }.font(.system(.caption, design: .monospaced))
                 }
-                HStack {
-                    Button("Extraer PNG", systemImage: "square.and.arrow.down") { Task { await model.exportFrame() } }
-                    if let url = model.exportURL { ShareLink(item: url) { Label("Compartir", systemImage: "square.and.arrow.up") } }
-                }.buttonStyle(.bordered)
+                transport(meta)
+                HStack(spacing: 0) {
+                    ForEach([0.25, 0.5, 1.0, 2.0], id: \.self) { speed in
+                        Button { model.speed = speed } label: {
+                            Text("\(speed, specifier: "%g")×").font(.system(.subheadline, design: .monospaced))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .foregroundStyle(model.speed == speed ? Design.paper : Design.ink)
+                                .background(model.speed == speed ? Design.ink : Color.clear)
+                        }.accessibilityAddTraits(model.speed == speed ? .isSelected : [])
+                    }
+                }.buttonStyle(.plain).overlay { Rectangle().strokeBorder(Design.rule) }
+                    .accessibilityLabel("Velocidad")
             }
-            if let error = model.error { Text(error).font(.caption).foregroundStyle(.secondary) }
-        }.padding().task { await model.load() }
-            .onDisappear { model.stop() }
-            .onChange(of: phase) { _, phase in if phase != .active { model.pause() } }
+            HStack {
+                Button("Extraer PNG", systemImage: "square.and.arrow.down") { Task { await model.exportFrame() } }
+                if let url = model.exportURL { ShareLink(item: url) { Label("Compartir", systemImage: "square.and.arrow.up") } }
+            }.frame(minHeight: 44).font(.subheadline.weight(.semibold))
+        }
+    }
+
+    private func filmstrip(_ meta: AnimationMetadata) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 6) {
+                    ForEach(0..<meta.count, id: \.self) { frame in
+                        Button { model.seek(frame) } label: {
+                            FrameThumbnail(url: url, index: frame, selected: model.index == frame)
+                        }.buttonStyle(.plain).id(frame)
+                    }
+                }
+            }.scrollIndicators(.hidden).frame(height: 72)
+                .onChange(of: model.index) { _, frame in
+                    if !model.playing { proxy.scrollTo(frame, anchor: .center) }
+                }
+                .onChange(of: model.playing) { _, playing in
+                    if !playing {
+                        withAnimation(Design.motion(reduced: reduceMotion)) { proxy.scrollTo(model.index, anchor: .center) }
+                    }
+                }
+        }
+    }
+
+    private func transport(_ meta: AnimationMetadata) -> some View {
+        HStack(spacing: 0) {
+            Button { model.seek(0) } label: { ToolGlyph(symbol: "backward.end.fill") }.accessibilityLabel("Primer fotograma")
+            Spacer()
+            Button { model.seek(model.index - 1) } label: { ToolGlyph(symbol: "chevron.left") }.accessibilityLabel("Fotograma anterior")
+            Spacer()
+            Button { model.playing ? model.pause() : model.play() } label: {
+                ToolGlyph(symbol: model.playing ? "pause.fill" : "play.fill").foregroundStyle(Design.accent)
+            }.accessibilityLabel(model.playing ? "Pausa" : "Reproducir")
+            Spacer()
+            Button { model.seek(model.index + 1) } label: { ToolGlyph(symbol: "chevron.right") }.accessibilityLabel("Fotograma siguiente")
+            Spacer()
+            Button { model.seek(meta.count - 1) } label: { ToolGlyph(symbol: "forward.end.fill") }.accessibilityLabel("Último fotograma")
+        }.buttonStyle(.plain)
     }
 }
 
@@ -249,7 +291,7 @@ private struct FrameThumbnail: View {
                 else { Image(systemName: "photo").foregroundStyle(.secondary) }
             }.frame(width: 52, height: 43).clipShape(RoundedRectangle(cornerRadius: 5))
                 .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Design.accent : .clear, lineWidth: 2) }
-            Text("\(index + 1)").font(.caption2).monospacedDigit()
+            Text(String(format: "%02d", index + 1)).font(.system(.caption2, design: .monospaced)).foregroundStyle(selected ? Design.accent : Design.ink)
         }
         .accessibilityLabel("Fotograma \(index + 1)")
         .task(id: index) {

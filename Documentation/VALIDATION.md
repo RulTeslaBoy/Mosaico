@@ -1,5 +1,12 @@
 # Validación
 
+## 0.2.0
+
+[02e6dd4](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52211465655) pasó 10 pruebas unitarias y 2 de interfaz, además de Release sin firma. Las dos capturas originales salieron claras. La prueba posterior fuerza el aspecto solo en Debug, usa datos temporales y comprueba el modo efectivo mediante accesibilidad.
+
+Pruebas de historial, restauración de vínculos, reflujo y deshacer/rehacer en la interfaz. El flujo genera adjuntos de XCTest para inspeccionar los dos modos. Verificar manualmente contraste, arrastre largo, teclado chino, selección mixta y retorno de lienzo tras rotación. Consultar el resultado de Actions para la revisión actual.
+
+
 ## Evidencia de GitHub Actions
 
 [Trabajo 161445615913](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52208212947/job/161445615913) del commit ae30239. Xcode 26.6 y Apple Swift 6.3.3 en modo Swift 6. El simulador iPhone 17 Pro Max con iOS 26.5 ejecutó siete pruebas unitarias y una de interfaz con cero fallos. Release para iOS genérico compiló sin firma. Esto no acredita instalación en hardware ni pruebas en el runtime 26.0.

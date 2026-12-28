@@ -50,6 +50,11 @@ jobs:
           xcodebuild -project Mosaico.xcodeproj -scheme Mosaico -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath DerivedDevice \
             CODE_SIGNING_ALLOWED=NO build 2>&1 | tee Artifacts/device-build.log
+      - name: Export editor screenshots
+        if: success()
+        continue-on-error: true
+        run: |
+          xcrun xcresulttool export attachments --path Artifacts/Tests.xcresult --output-path Artifacts/Previews
       - name: Save logs and results
         if: always()
         uses: actions/upload-artifact@v4
