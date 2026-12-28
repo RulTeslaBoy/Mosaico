@@ -8,6 +8,7 @@ struct LibraryView: View {
     @Query(sort: \Folder.name) private var folders: [Folder]
     @State private var search = ""
     @State private var folder: UUID?
+    @State private var pendingRemoval: Folder?
     @State private var newFolder = false
     @State private var folderName = ""
     @State private var error: String?
@@ -74,10 +75,18 @@ struct LibraryView: View {
                         ProjectCard(title: "Todos", number: 0, count: notes.count + boards.count, active: folder == nil)
                     }
                     ForEach(Array(folders.enumerated()), id: \.element.id) { index, project in
-                        Button { folder = project.id } label: {
-                            ProjectCard(title: project.name, number: index + 1, count: counts[project.id]?.count ?? 0,
-                                        active: folder == project.id)
-                        }
+                        ProjectCard(title: project.name, number: index + 1, count: counts[project.id]?.count ?? 0,
+                                    active: folder == project.id)
+                            .onTapGesture(count: 2) { openBlocks(project) }
+                            .onTapGesture { folder = project.id }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { folder = project.id }
+                            .accessibilityAction(named: "Abrir bloques") { openBlocks(project) }
+                            .contextMenu {
+                                Button("Abrir bloques", systemImage: "list.bullet") { openBlocks(project) }
+                                Button("Borrar proyecto", systemImage: "trash", role: .destructive) { pendingRemoval = project }
+                            }
                     }
                     Button { newFolder = true } label: {
                         Label("Nuevo proyecto", systemImage: "plus").font(.subheadline.bold())
@@ -162,6 +171,12 @@ struct LibraryView: View {
             }
             .navigationDestination(for: Destination.self) { destination in
                 switch destination {
+                case .project(let id):
+                    projectIndex(id)
+                case .block(let noteID, let blockID):
+                    if let note = notes.first(where: { $0.id == noteID }) {
+                        NoteEditorView(note: note, initialBlock: blockID)
+                    }
                 case .note(let id):
                     if let note = notes.first(where: { $0.id == id }) { NoteEditorView(note: note) }
                     else { ContentUnavailableView("Nota no encontrada", systemImage: "doc") }
@@ -170,6 +185,17 @@ struct LibraryView: View {
                     else { ContentUnavailableView("Lienzo no encontrado", systemImage: "square.dashed") }
                 }
             }
+            .alert("¿Borrar proyecto?", isPresented: Binding(get: { pendingRemoval != nil },
+                set: { if !$0 { pendingRemoval = nil } }), presenting: pendingRemoval) { project in
+                Button("Borrar proyecto", role: .destructive) {
+                    for note in notes where note.folderID == project.id { note.folderID = nil }
+                    for board in boards where board.folderID == project.id { board.folderID = nil }
+                    folder = nil
+                    context.delete(project)
+                    save()
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: { _ in Text("Las notas y los lienzos se conservarán en Todos.") }
             .alert("Nuevo proyecto", isPresented: $newFolder) {
                 TextField("Nombre", text: $folderName)
                 Button("Crear") {
@@ -184,7 +210,48 @@ struct LibraryView: View {
             } message: { Text(error ?? "") }
         }
     }
-    private enum Destination: Hashable { case note(UUID), board(UUID) }
+    private enum Destination: Hashable { case note(UUID), board(UUID), project(UUID), block(UUID, UUID) }
+    private func openBlocks(_ project: Folder) {
+        folder = project.id
+        route.append(Destination.project(project.id))
+    }
+    private func projectIndex(_ id: UUID) -> some View {
+        let pages = notes.filter { $0.folderID == id }
+        let canvases = boards.filter { $0.folderID == id }
+        return List {
+            ForEach(pages) { note in
+                Section {
+                    Button { route.append(Destination.note(note.id)) } label: {
+                        Label(note.title, systemImage: "doc.text").font(.headline)
+                    }
+                    ForEach(note.blocks.sorted { $0.sortOrder < $1.sortOrder }) { block in
+                        Button {
+                            if let target = block.targetBoardID, boards.contains(where: { $0.id == target }) {
+                                route.append(Destination.board(target))
+                            } else { route.append(Destination.block(note.id, block.id)) }
+                        } label: {
+                            Text(blockName(block)).lineLimit(2).foregroundStyle(Design.ink)
+                        }
+                    }
+                }
+            }
+            if !canvases.isEmpty {
+                Section("Lienzos") {
+                    ForEach(canvases) { board in
+                        Button(board.title, systemImage: "square.dashed") { route.append(Destination.board(board.id)) }
+                    }
+                }
+            }
+        }.listStyle(.plain).navigationTitle(folders.first { $0.id == id }?.name ?? "Bloques")
+            .overlay {
+                if pages.isEmpty && canvases.isEmpty { ContentUnavailableView("Proyecto vacío", systemImage: "folder") }
+            }
+    }
+    private func blockName(_ block: Block) -> String {
+        if let board = boards.first(where: { $0.id == block.targetBoardID }) { return board.title }
+        if let asset = AssetRepository.find(block.assetID, context: context) { return asset.originalName }
+        return block.text.isEmpty ? "Bloque vacío" : String(block.text.prefix(120))
+    }
     private func save() { do { try context.save() } catch { self.error = error.localizedDescription } }
     private func createNote() {
         let note = Note(folderID: folder); context.insert(note)

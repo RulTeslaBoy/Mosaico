@@ -96,6 +96,29 @@ final class EditorUITests: XCTestCase {
         }
     }
 
+    @MainActor func testProjectBlocksAndChecklist() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment = ["MOSAICO_UI_TEST": "1", "MOSAICO_FIXTURE": "1"]
+        app.launch()
+        let project = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Editorial")).firstMatch
+        XCTAssertTrue(project.waitForExistence(timeout: 8))
+        project.doubleTap()
+        XCTAssertTrue(app.navigationBars["Editorial"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Retícula")).firstMatch.tap()
+        app.buttons["Añadir bloque"].tap()
+        app.buttons["Texto"].tap()
+        let field = app.textViews["Bloque de texto"].firstMatch
+        field.tap()
+        field.typeText("Revisar")
+        app.buttons["Lista de tareas"].firstMatch.tap()
+        XCTAssertEqual(field.value as? String, "☐ Revisar")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Tareas"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     @MainActor func testCanvasAndGIF() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -136,6 +159,19 @@ final class EditorUITests: XCTestCase {
             let handle = app.descendants(matching: .any)["resize.bottomRight"].firstMatch
             XCTAssertTrue(handle.waitForExistence(timeout: 5))
             capture("Tiradores-" + mode)
+            tap("Bloquear selección")
+            XCTAssertTrue(handle.waitForNonExistence(timeout: 5))
+            let lockedFrame = image.frame
+            let center = image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            center.press(forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: 36, dy: 25)))
+            XCTAssertEqual(image.frame, lockedFrame)
+            capture("Candado-" + mode)
+            tap("Desbloquear selección")
+            XCTAssertTrue(handle.waitForExistence(timeout: 5))
+            tap("Analizar fotogramas")
+            XCTAssertTrue(app.buttons["Fotograma siguiente"].waitForExistence(timeout: 5))
+            tap("Cerrar")
+            XCTAssertTrue(handle.waitForExistence(timeout: 5))
             let origin = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5,dy: 0.5))
             origin.press(forDuration: 0.10, thenDragTo: origin.withOffset(CGVector(dx: 25,dy: 25)))
             XCTAssertNotEqual(pose.label, initial)
