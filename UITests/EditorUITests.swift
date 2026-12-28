@@ -165,9 +165,22 @@ final class EditorUITests: XCTestCase {
             tap("Alinear y distribuir")
             XCTAssertTrue(app.buttons["Centro horizontal"].waitForExistence(timeout: 5))
             capture("Alineacion-" + mode)
+            // Accessibility can sample two different frames during a camera animation.
+            func checkCenters() {
+                let deadline = Date().addingTimeInterval(5)
+                var consecutive = 0
+                repeat {
+                    let difference = abs(image.frame.midX - card.frame.midX)
+                    consecutive = difference <= 3 ? consecutive + 1 : 0
+                    if consecutive >= 2 { return }
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.12))
+                } while Date() < deadline
+                XCTFail("Centros inestables: \(image.frame.midX) y \(card.frame.midX)")
+            }
             tap("Centro horizontal")
+            checkCenters()
             tap("Encuadrar todo")
-            XCTAssertEqual(image.frame.midX, card.frame.midX, accuracy: 3)
+            checkCenters()
             capture("Alineado-" + mode)
             tap("Opciones de selección")
             tap("Flecha")
