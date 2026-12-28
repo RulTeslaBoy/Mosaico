@@ -184,6 +184,21 @@ struct CanvasView: View {
         poses.merging(transform?.poses ?? [:]) { _, new in new }
     }
 
+    private var readout: some View {
+        Group {
+            if let item = single {
+                let pose = transform?.poses[item.id] ?? item.pose
+                Text("\(Int(pose.size.width.rounded())) × \(Int(pose.size.height.rounded()))  /  \(Int(pose.degrees.rounded()))°")
+                    .accessibilityIdentifier("canvas.pose")
+            } else if selected.count > 1 {
+                Text("Escalar o girar conjunto")
+            } else {
+                Text(multiple ? "Toca para añadir o quitar" : "Toca para transformar")
+            }
+        }.font(.system(.caption, design: .monospaced)).foregroundStyle(Design.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var selectionMenu: some View {
         Menu {
             Button("Agrupar", systemImage: "square.stack") {
@@ -279,23 +294,13 @@ struct CanvasView: View {
                 })
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
-                    HStack(spacing: 0) {
-                        ArchiveMark(number: selected.isEmpty ? board.objects.count : selected.count,
+                    ArchiveMark(number: selected.isEmpty ? board.objects.count : selected.count,
                                 title: selected.isEmpty ? "Objetos" : "Selección")
-                            .accessibilityIdentifier("canvas.selection")
-                        Spacer()
+                        .accessibilityIdentifier("canvas.selection")
+                    HStack(spacing: 0) {
+                        readout
                         tools(size)
                     }
-                    Group {
-                        if let item = single {
-                            let pose = transform?.poses[item.id] ?? item.pose
-                            Text("\(Int(pose.size.width.rounded())) × \(Int(pose.size.height.rounded()))  /  \(Int(pose.degrees.rounded()))°")
-                                .accessibilityIdentifier("canvas.pose")
-                        } else {
-                            Text(multiple ? "Toca para añadir o quitar objetos" : "Toca un objeto para transformar")
-                        }
-                    }.font(.system(.caption, design: .monospaced)).foregroundStyle(Design.ink)
-                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 0) {
                     Button { let item = model.add(kind: .text, context: context); selected = [item.id]; editing = item } label: { ToolGlyph(symbol: "textformat") }
                         .accessibilityLabel("Añadir tarjeta")

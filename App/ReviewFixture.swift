@@ -43,7 +43,7 @@ import ImageIO
         image.assetID = asset.id
         image.board = board
         context.insert(image)
-        let card = BoardElement(kind: .text, text: "Órbita  /  01\n\nUn giro completo en doce fotogramas.", x: 46, y: 86, zIndex: 2)
+        let card = BoardElement(kind: .text, text: "Órbita  /  01\n\nUn giro completo en doce fotogramas.", x: 46, y: 164, zIndex: 2)
         card.width = 230
         card.board = board
         context.insert(card)
