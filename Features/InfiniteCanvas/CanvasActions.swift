@@ -28,6 +28,9 @@ struct CanvasRelation: Identifiable {
         elements.filter { ElementKind(rawValue: $0.kindRaw) != nil }
             .sorted { $0.zIndex == $1.zIndex ? $0.id.uuidString < $1.id.uuidString : $0.zIndex < $1.zIndex }
     }
+    var lockedIDs: Set<UUID> {
+        Set(elements.compactMap { $0.kindRaw == "lock.v1" ? UUID(uuidString: $0.text) : nil })
+    }
     var relations: [CanvasRelation] { elements.compactMap { CanvasRelation($0) } }
     func unit(_ id: UUID) -> Set<UUID> {
         guard let group = relations.first(where: { $0.kind == .group && $0.members.contains(id) }) else { return [id] }
@@ -127,9 +130,28 @@ extension CanvasModel {
             context.delete(item)
         }
     }
+    private func lockRecords(_ ids: Set<UUID>) -> Set<UUID> {
+        Set(board.elements.compactMap { item -> UUID? in
+            guard item.kindRaw == "lock.v1", let target = UUID(uuidString: item.text), ids.contains(target) else { return nil }
+            return item.id
+        })
+    }
+    func toggleLock(_ ids: Set<UUID>, context: ModelContext) {
+        let records = lockRecords(ids)
+        if !records.isEmpty { discard(records, context: context) }
+        else {
+            for id in ids {
+                let record = BoardElement(kind: .text, text: id.uuidString, x: 0, y: 0, zIndex: 0)
+                record.kindRaw = "lock.v1"
+                context.insert(record)
+                record.board = board
+            }
+        }
+        save(context)
+    }
     func remove(_ ids: Set<UUID>, context: ModelContext) {
         let related = board.relations.filter { !ids.isDisjoint(with: $0.members) }
-        discard(ids.union(related.map(\.id)), context: context)
+        discard(ids.union(lockRecords(ids)).union(related.map(\.id)), context: context)
         save(context)
     }
     func ungroup(_ ids: Set<UUID>, context: ModelContext) {

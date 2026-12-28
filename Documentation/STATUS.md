@@ -1,4 +1,4 @@
-# Estado de funcionalidades — 0.4.0-alpha
+# Estado de funcionalidades — 0.4.1-alpha
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
@@ -48,3 +48,7 @@ Alineación y distribución por límites rotados y duplicación de selecciones. 
 ## 0.4.0 en revisión
 
 Inicio por proyectos con miniaturas, filtros de modificación y búsqueda local. Los filtros se combinan dentro del proyecto activo. Se conserva el esquema V1 y la fecha updatedAt existente, que puede cambiar al guardar la cámara. Sin OCR, índice de adjuntos ni búsqueda por fecha de creación. La atracción durante el arrastre usa los extremos de la caja envolvente de la selección, incluidos los objetos girados. Pendientes pruebas físicas de rendimiento y accesibilidad.
+
+## 0.4.1 en revisión
+
+Selector de Fotos, arrastre al lienzo, imágenes sin fondo añadido, acceso al visor, bloqueo persistente, cancelación multitáctil, marcos de texto, tamaño y tareas, navegación a bloques y eliminación de proyectos sin borrar su contenido. El área táctil usa el rectángulo rotado del archivo, incluidos los píxeles transparentes interiores. Probar en dispositivo los gestos simultáneos y los proveedores de archivos de Fotos e iCloud. El análisis de video fotograma a fotograma queda pendiente.

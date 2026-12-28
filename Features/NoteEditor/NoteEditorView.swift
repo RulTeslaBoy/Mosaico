@@ -12,6 +12,7 @@ struct NoteEditorView: View {
     @Bindable var note: Note
     @State private var model: NoteEditorModel
     @State private var organizing = false
+    @State private var gallery = false
     @State private var importing = false
     @State private var busy = false
     @State private var boardPicker = false
@@ -26,7 +27,9 @@ struct NoteEditorView: View {
     private var anchorKey: String { "reading." + note.id.uuidString }
     @State private var pendingDelete: Block?
 
-    init(note: Note) {
+    let initialBlock: UUID?
+    init(note: Note, initialBlock: UUID? = nil) {
+        self.initialBlock = initialBlock
         self.note = note
         _model = State(initialValue: NoteEditorModel(note: note))
     }
@@ -77,12 +80,17 @@ struct NoteEditorView: View {
         .onChange(of: frames.count, initial: true) { _, count in
             guard !hasRestored, count >= note.blocks.count else { return }
             hasRestored = true
-            restoreReading()
+            if let initialBlock, let frame = frames[initialBlock] {
+                position.scrollTo(y: max(0, frame.minY - 10))
+            } else { restoreReading() }
         }
         .onDisappear { if route == nil && media == nil { saveReading() }; model.flush(context) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { if route == nil && media == nil { saveReading() }; model.flush(context) }
         }
+        .modifier(GalleryImporter(presented: $gallery, busy: $busy, error: $model.error) { file, _ in
+            try attach(file)
+        })
         .fileImporter(isPresented: $importing, allowedContentTypes: [.image, .pdf, .movie, .data]) { result in
             switch result {
             case .success(let url): Task { await importAsset(url) }
@@ -130,6 +138,7 @@ struct NoteEditorView: View {
     private var addMenu: some View {
         Menu {
             Button("Texto", systemImage: "text.alignleft") { model.append(.text, context: context) }
+            Button("Fotos, GIF y videos", systemImage: "photo.on.rectangle") { gallery = true }
             Button("Imagen o documento", systemImage: "paperclip") { importing = true }
             Button("Lienzo", systemImage: "square.dashed") { boardPicker = true }
         } label: {
@@ -147,7 +156,7 @@ struct NoteEditorView: View {
                 }, onSelection: { range in
                     note.selectedBlockID = block.id
                     note.selectionLocation = range.location; note.selectionLength = range.length
-                }).padding(.vertical, 7)
+                }).padding(12)
         case .image, .document:
             if let asset = AssetRepository.find(block.assetID, context: context) {
                 Button {
@@ -202,7 +211,7 @@ struct NoteEditorView: View {
         }
         .padding(.horizontal, organizing && block.kind != .canvas ? 6 : 0)
         .overlay {
-            if organizing || block.kind == .canvas || block.kind == .image || block.kind == .document {
+            if organizing || block.kind != nil {
                 RoundedRectangle(cornerRadius: Design.radius)
                     .strokeBorder(dropID == block.id ? Design.accent : Design.rule,
                                   lineWidth: dropID == block.id ? 2 : 1)
@@ -269,9 +278,12 @@ struct NoteEditorView: View {
         busy = true; defer { busy = false }
         do {
             let imported = try await AssetStorage.shared.ingest(url)
+            try attach(imported)
+        } catch { model.error = error.localizedDescription }
+    }
+    private func attach(_ imported: ImportedFile) throws {
             let asset = try AssetRepository.register(imported, context: context)
             let kind: BlockKind = UTType(asset.typeIdentifier)?.conforms(to: .image) == true ? .image : .document
             model.append(kind, context: context, asset: asset)
-        } catch { model.error = error.localizedDescription }
     }
 }

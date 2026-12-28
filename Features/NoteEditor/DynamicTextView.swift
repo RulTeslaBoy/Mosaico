@@ -35,12 +35,24 @@ struct DynamicTextView: UIViewRepresentable {
             button.accessibilityLabel = name
             return button
         }
+        let points = UIBarButtonItem(title: "17 pt", style: .plain, target: context.coordinator, action: #selector(Coordinator.fontSize))
+        points.accessibilityLabel = "Tamaño en puntos"
+        context.coordinator.points = points
+        let format = UIBarButtonItem(image: UIImage(systemName: "textformat"), menu: UIMenu(children: [
+            UIAction(title: "Subrayado", image: UIImage(systemName: "underline")) { [weak c = context.coordinator] _ in c?.underline() },
+            UIAction(title: "Tachado", image: UIImage(systemName: "strikethrough")) { [weak c = context.coordinator] _ in c?.strike() },
+            UIAction(title: "Encabezado", image: UIImage(systemName: "textformat.size")) { [weak c = context.coordinator] _ in c?.heading() }
+        ]))
+        format.accessibilityLabel = "Más formatos"
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.checkTap(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        view.addGestureRecognizer(tap)
         tools.items = [
             item("Negrita", "bold", #selector(Coordinator.bold)),
             item("Cursiva", "italic", #selector(Coordinator.italic)),
-            item("Subrayado", "underline", #selector(Coordinator.underline)),
-            item("Tachado", "strikethrough", #selector(Coordinator.strike)),
-            item("Encabezado", "textformat.size", #selector(Coordinator.heading)),
+            format, points,
+            item("Lista de tareas", "checklist", #selector(Coordinator.checklist)),
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
             UIBarButtonItem(title: "Listo", style: .prominent, target: context.coordinator, action: #selector(Coordinator.done))
         ]
@@ -75,7 +87,85 @@ struct DynamicTextView: UIViewRepresentable {
         ReadingPosition(offset: 0, blockID: nil, selectionLocation: range.location,
                         selectionLength: range.length).clampedSelection(utf16Length: length)
     }
-    @MainActor final class Coordinator: NSObject, UITextViewDelegate {
+    @MainActor final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+        weak var points: UIBarButtonItem?
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+        func textViewDidBeginEditing(_ textView: UITextView) { updatePoints() }
+        private func updatePoints() {
+            let label = "\(Int(currentFont.pointSize.rounded())) pt"
+            points?.title = label
+            points?.accessibilityValue = label
+        }
+        @objc func fontSize() {
+            guard let view, view.markedTextRange == nil, let controller = view.window?.rootViewController else { return }
+            var presenter = controller
+            while let next = presenter.presentedViewController { presenter = next }
+            let range = view.selectedRange
+            let size = currentFont.pointSize
+            let alert = UIAlertController(title: "Tamaño en puntos", message: "De 1 a 48 pt", preferredStyle: .alert)
+            alert.addTextField { field in
+                field.text = String(Int(size.rounded()))
+                field.keyboardType = .numberPad
+                field.clearButtonMode = .always
+            }
+            alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { [weak view] _ in view?.becomeFirstResponder() })
+            alert.addAction(UIAlertAction(title: "Aplicar", style: .default) { [weak self, weak alert] _ in
+                guard let self, let view = self.view else { return }
+                view.becomeFirstResponder()
+                view.selectedRange = self.parent.clamp(range, length: view.textStorage.length)
+                guard let value = Int(alert?.textFields?.first?.text ?? "") else { return }
+                self.apply(.font) { $0.withSize(TextTools.size(value)) }
+                self.updatePoints()
+            })
+            presenter.present(alert, animated: true)
+        }
+
+        @objc func checklist() {
+            guard let view, view.markedTextRange == nil else { return }
+            let range = view.selectedRange
+            let string = String(view.textStorage.string) as NSString
+            let lines = string.lineRange(for: range)
+            var starts = [lines.location]
+            var cursor = lines.location
+            while cursor < NSMaxRange(lines) {
+                let next = NSMaxRange(string.lineRange(for: NSRange(location: cursor, length: 0)))
+                guard next > cursor, next < NSMaxRange(lines) else { break }
+                starts.append(next)
+                cursor = next
+            }
+            let remove = starts.allSatisfy { TextTools.mark(string, at: $0) != nil }
+            let originalLength = view.textStorage.length
+            let attributes = view.typingAttributes
+            view.textStorage.beginEditing()
+            for index in starts.reversed() {
+                if remove { view.textStorage.deleteCharacters(in: NSRange(location: index, length: 2)) }
+                else if TextTools.mark(string, at: index) == nil {
+                    view.textStorage.insert(NSAttributedString(string: "☐ ", attributes: attributes), at: index)
+                }
+            }
+            view.textStorage.endEditing()
+            let end = NSMaxRange(range) + view.textStorage.length - originalLength
+            view.selectedRange = NSRange(location: max(lines.location, end), length: 0)
+            view.invalidateIntrinsicContentSize()
+            publish(view, formatting: true)
+        }
+
+        @objc func checkTap(_ gesture: UITapGestureRecognizer) {
+            guard let view, view.markedTextRange == nil else { return }
+            let point = gesture.location(in: view)
+            guard let position = view.closestPosition(to: point) else { return }
+            let offset = view.offset(from: view.beginningOfDocument, to: position)
+            let text = view.textStorage.string as NSString
+            let start = text.lineRange(for: NSRange(location: offset, length: 0)).location
+            guard let mark = TextTools.mark(text, at: start),
+                  let first = view.position(from: view.beginningOfDocument, offset: start),
+                  let last = view.position(from: first, offset: 1),
+                  let range = view.textRange(from: first, to: last),
+                  view.firstRect(for: range).insetBy(dx: -4, dy: -2).contains(point) else { return }
+            view.textStorage.replaceCharacters(in: NSRange(location: start, length: 1), with: mark == "☐" ? "☑" : "☐")
+            publish(view, formatting: true)
+            Design.tick()
+        }
         var parent: DynamicTextView
         weak var view: UITextView?
         var lastRichText: Data?
@@ -90,6 +180,7 @@ struct DynamicTextView: UIViewRepresentable {
         }
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard textView.isFirstResponder else { return }
+            updatePoints()
             parent.onSelection(textView.selectedRange)
         }
         private func publish(_ view: UITextView, formatting: Bool = false) {
@@ -150,5 +241,14 @@ struct DynamicTextView: UIViewRepresentable {
             view.invalidateIntrinsicContentSize()
             publish(view, formatting: true)
         }
+    }
+}
+
+enum TextTools {
+    static func size(_ points: Int) -> CGFloat { CGFloat(min(48, max(1, points))) }
+    static func mark(_ text: NSString, at start: Int) -> String? {
+        guard start >= 0, start + 2 <= text.length else { return nil }
+        let prefix = text.substring(with: NSRange(location: start, length: 2))
+        return prefix == "☐ " || prefix == "☑ " ? String(prefix.prefix(1)) : nil
     }
 }

@@ -1,6 +1,6 @@
 # Mosaico · iOS 26
 
-Repositorio maestro **0.4.0-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
+Repositorio maestro **0.4.1-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
 
 ## Editor 0.2.0
 
@@ -83,3 +83,10 @@ Cada carpeta existente es un proyecto. Elige su ficha para ver sus notas y lienz
 Busca palabras en títulos, bloques de texto y tarjetas. El botón de filtros permite exigir todas las palabras o cualquiera, buscar solo en títulos y combinar tipo y fechas de modificación. Los límites incluyen ambos días según el calendario local.
 
 En el lienzo, toca **Magnético** para pasar a **Libre** y viceversa. El primero atrae el borde de la selección a los bordes de otros objetos a siete puntos de pantalla o menos. El segundo permite arrastrar sin corrección. El ajuste se recuerda en el dispositivo. Los comandos de alineación manual por centro siguen disponibles.
+
+## Mosaico 0.4.1
+
+- Toca dos veces un proyecto para recorrer sus bloques. Mantén pulsado para abrirlos o borrar el proyecto conservando las notas y los lienzos en Todos.
+- En el teclado del bloque de texto, pulsa el valor en puntos (1–48) o el icono de tareas. La lista se aplica a las líneas seleccionadas. Toca una casilla para cambiar su estado y vuelve a usar el icono para quitar las casillas.
+- Usa Fotos, GIF y videos desde Añadir bloque o desde el menú de importación del lienzo. También puedes arrastrar archivos compatibles al lienzo. El botón de película abre el visor del recurso seleccionado. Los GIF permiten análisis por fotograma y los videos se reproducen con AVKit.
+- El candado inferior inmoviliza la selección. Si la selección incluye objetos bloqueados, púlsalo para desbloquearlos. Al tocar con dos dedos se cancela el desplazamiento del objeto. Las imágenes conservan la proporción original y la transparencia.

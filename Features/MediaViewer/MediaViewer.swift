@@ -13,13 +13,16 @@ struct MediaRoute: Identifiable {
 struct AssetThumbnail: View {
     let asset: Asset
     var height: CGFloat
+    var canvas = false
+    private var video: Bool { UTType(asset.typeIdentifier)?.conforms(to: .movie) == true }
     @State private var bitmap: DecodedImage?
     @State private var failed = false
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .tertiarySystemFill))
+            if !canvas { RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .tertiarySystemFill)) }
             if let bitmap {
                 Image(decorative: bitmap.image, scale: 1).resizable().scaledToFit()
+                if video { Image(systemName: "play.fill").foregroundStyle(.white).shadow(radius: 3) }
             } else if failed {
                 Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
             } else { ProgressView() }
@@ -29,7 +32,7 @@ struct AssetThumbnail: View {
             bitmap = nil; failed = false
             do {
                 let url = try AssetStorage.url(for: asset.relativePath)
-                let image = try await ImageDecoder.shared.frame(url, maxPixel: 640)
+                let image = try await ImageDecoder.shared.poster(url, video: video, maxPixel: canvas ? 1280 : 640)
                 if !Task.isCancelled { bitmap = image }
             } catch { if !Task.isCancelled { failed = true } }
         }.accessibilityLabel(asset.originalName)
