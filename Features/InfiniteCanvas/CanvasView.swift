@@ -349,52 +349,125 @@ struct CanvasView: View {
         } label: { ToolGlyph(symbol: "viewfinder") }.accessibilityLabel("Encuadrar todo")
     }
 
-    var body: some View {
+    private func drawing(_ camera: CanvasCamera, _ size: CGSize, _ objects: [BoardElement]) -> some View {
+        ZStack {
+            DotGrid(camera: camera)
+                .background(Design.paper)
+                .contentShape(Rectangle())
+                .onTapGesture { selected.removeAll() }
+                .gesture(DragGesture(minimumDistance: 3)
+                    .updating($pan) { value, state, _ in state = value.translation }
+                    .onEnded { value in
+                        guard !interrupted else { return }
+                        model.camera = model.camera.panned(value.translation); model.save(context)
+                    })
+            ConnectorOverlay(relations: board.relations, poses: displayed, camera: camera, size: size)
+            ForEach(objects) { item in
+                let pose = transform?.poses[item.id] ?? fitted(item)
+                let active = selected.contains(item.id) || transform?.poses[item.id] != nil
+                if camera.visibleRect(viewport: size).intersects(pose.bounds) || active {
+                    CanvasItemView(item: item, pose: pose, camera: camera, size: size, selected: active,
+                        asset: AssetRepository.find(item.assetID, context: context),
+                        drag: moveGesture(item, camera, size),
+                        onDimensions: { id, pixels in dimensions[id] = pixels },
+                        onSelect: {
+                            guard !interrupted else { return }
+                            let unit = board.unit(item.id)
+                            if !multiple { selected = unit }
+                            else if selected.contains(item.id) { selected.subtract(unit) }
+                            else { selected.formUnion(unit) }
+                            Design.tick()
+                        }, onOpen: {
+                            if item.kindRaw == ElementKind.text.rawValue { editing = item }
+                            else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
+                        })
+                }
+            }
+            guides(camera, size)
+            if !locked, let item = objects.first(where: { selected.contains($0.id) }) { handles(item, camera, size) }
+        }
+        .coordinateSpace(name: plane)
+        .clipped()
+    }
+
+    @ViewBuilder private var objectMenu: some View {
+        if let item = single {
+            Menu {
+                Button("Abrir", systemImage: "arrow.up.right") {
+                    if item.kindRaw == ElementKind.text.rawValue { editing = item }
+                    else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
+                }
+                duplicateButton
+                Button("Agrandar", systemImage: "plus.magnifyingglass") { scaleItem(item, 1.2) }.disabled(locked)
+                Button("Reducir", systemImage: "minus.magnifyingglass") { scaleItem(item, 1/1.2) }.disabled(locked)
+                Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.objects.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
+                Button("Eliminar", systemImage: "trash", role: .destructive) { model.remove([item.id], context: context); selected.removeAll() }
+            } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de objeto")
+        } else if selected.count > 1 {
+            selectionMenu
+        }
+    }
+
+    private func panel(_ size: CGSize, count: Int, zoom: Int) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                ArchiveMark(number: selected.isEmpty ? count : selected.count,
+                            title: selected.isEmpty ? "Objetos" : "Selección")
+                    .accessibilityIdentifier("canvas.selection")
+                Button {
+                    snapping.toggle()
+                    Design.tick()
+                } label: {
+                    Label(snapping ? "Magnético" : "Libre", systemImage: snapping ? "align.horizontal.left" : "arrow.up.and.down.and.arrow.left.and.right")
+                        .font(.system(.caption, design: .monospaced, weight: .bold))
+                        .foregroundStyle(snapping ? Design.accent : Design.ink)
+                        .frame(minHeight: 44)
+                }.accessibilityLabel(snapping ? "Magnético" : "Libre")
+                    .accessibilityHint("Alterna el ajuste a los bordes al arrastrar")
+            }
+            HStack(spacing: 0) {
+                readout
+                if !selected.isEmpty { lockButton }
+                tools(size)
+            }
+            HStack(spacing: 0) {
+                Button { let item = model.add(kind: .text, context: context); selected = [item.id]; editing = item } label: { ToolGlyph(symbol: "textformat") }
+                    .accessibilityLabel("Añadir tarjeta")
+                Menu {
+                    Button("Fotos, GIF y videos", systemImage: "photo.on.rectangle") { gallery = true }
+                    Button("Archivos", systemImage: "folder") { importing = true }
+                } label: { ToolGlyph(symbol: "photo.badge.plus") }.accessibilityLabel("Importar multimedia").disabled(busy)
+                inspectorButton
+                Spacer()
+                objectMenu
+                Spacer(minLength: 2)
+                Button { adjustZoom(0.8, size) } label: { ToolGlyph(symbol: "minus") }
+                    .accessibilityLabel("Alejar")
+                Button {
+                    withAnimation(Design.motion(reduced: reduceMotion)) { model.camera = CanvasCamera() }
+                    model.save(context)
+                } label: {
+                    Text("\(zoom)%")
+                        .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                        .frame(minWidth: 48, minHeight: 44)
+                }.accessibilityLabel("Restablecer cámara")
+                Button { adjustZoom(1.25, size) } label: { ToolGlyph(symbol: "plus") }
+                    .accessibilityLabel("Acercar")
+            }.buttonStyle(.borderless)
+        }.padding(.horizontal, 16).padding(.top, 10).background(Design.paper)
+            .overlay(alignment: .top) { Divider() }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+    }
+
+    private var workspace: some View {
         GeometryReader { geometry in
             let size = geometry.size
             let objects = board.objects
             let anchor = CGPoint(x: size.width / 2, y: size.height / 2)
             let camera = model.camera.panned(interrupted ? .zero : pan).zoomed(pinch?.magnification ?? 1,
                 anchor: pinch?.startLocation ?? anchor, viewport: size)
-            ZStack {
-                DotGrid(camera: camera)
-                    .background(Design.paper)
-                    .contentShape(Rectangle())
-                    .onTapGesture { selected.removeAll() }
-                    .gesture(DragGesture(minimumDistance: 3)
-                        .updating($pan) { value, state, _ in state = value.translation }
-                        .onEnded { value in
-                            guard !interrupted else { return }
-                            model.camera = model.camera.panned(value.translation); model.save(context)
-                        })
-                ConnectorOverlay(relations: board.relations, poses: displayed, camera: camera, size: size)
-                ForEach(objects) { item in
-                    let pose = transform?.poses[item.id] ?? fitted(item)
-                    let active = selected.contains(item.id) || transform?.poses[item.id] != nil
-                    if camera.visibleRect(viewport: size).intersects(pose.bounds) || active {
-                        CanvasItemView(item: item, pose: pose, camera: camera, size: size, selected: active,
-                            asset: AssetRepository.find(item.assetID, context: context),
-                            drag: moveGesture(item, camera, size),
-                            onDimensions: { id, pixels in dimensions[id] = pixels },
-                            onSelect: {
-                                guard !interrupted else { return }
-                                let unit = board.unit(item.id)
-                                if !multiple { selected = unit }
-                                else if selected.contains(item.id) { selected.subtract(unit) }
-                                else { selected.formUnion(unit) }
-                                Design.tick()
-                            }, onOpen: {
-                                if item.kindRaw == ElementKind.text.rawValue { editing = item }
-                                else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
-                            })
-                    }
-                }
-                guides(camera, size)
-                if !locked, let item = objects.first(where: { selected.contains($0.id) }) { handles(item, camera, size) }
-            }
-            .coordinateSpace(name: plane)
-            .clipped()
-            .simultaneousGesture(CanvasTouchMonitor { multi in
+            drawing(camera, size, objects)
+            .gesture(CanvasTouchMonitor { multi in
                 interrupted = multi
                 if multi { selected.removeAll(); multiple = false }
             })
@@ -422,70 +495,13 @@ struct CanvasView: View {
                     model.camera = model.camera.zoomed(value.magnification, anchor: value.startLocation, viewport: size); model.save(context)
                 })
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 4) {
-                    HStack(spacing: 12) {
-                        ArchiveMark(number: selected.isEmpty ? objects.count : selected.count,
-                                    title: selected.isEmpty ? "Objetos" : "Selección")
-                            .accessibilityIdentifier("canvas.selection")
-                        Button {
-                            snapping.toggle()
-                            Design.tick()
-                        } label: {
-                            Label(snapping ? "Magnético" : "Libre", systemImage: snapping ? "align.horizontal.left" : "arrow.up.and.down.and.arrow.left.and.right")
-                                .font(.system(.caption, design: .monospaced, weight: .bold))
-                                .foregroundStyle(snapping ? Design.accent : Design.ink)
-                                .frame(minHeight: 44)
-                        }.accessibilityLabel(snapping ? "Magnético" : "Libre")
-                            .accessibilityHint("Alterna el ajuste a los bordes al arrastrar")
-                    }
-                    HStack(spacing: 0) {
-                        readout
-                        if !selected.isEmpty { lockButton }
-                        tools(size)
-                    }
-                    HStack(spacing: 0) {
-                    Button { let item = model.add(kind: .text, context: context); selected = [item.id]; editing = item } label: { ToolGlyph(symbol: "textformat") }
-                        .accessibilityLabel("Añadir tarjeta")
-                    Menu {
-                        Button("Fotos, GIF y videos", systemImage: "photo.on.rectangle") { gallery = true }
-                        Button("Archivos", systemImage: "folder") { importing = true }
-                    } label: { ToolGlyph(symbol: "photo.badge.plus") }.accessibilityLabel("Importar multimedia").disabled(busy)
-                    inspectorButton
-                    Spacer()
-                    if let item = single {
-                        Menu {
-                            Button("Abrir", systemImage: "arrow.up.right") {
-                                if item.kindRaw == ElementKind.text.rawValue { editing = item }
-                                else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
-                            }
-                            duplicateButton
-                            Button("Agrandar", systemImage: "plus.magnifyingglass") { scaleItem(item, 1.2) }.disabled(locked)
-                            Button("Reducir", systemImage: "minus.magnifyingglass") { scaleItem(item, 1/1.2) }.disabled(locked)
-                            Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.objects.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
-                            Button("Eliminar", systemImage: "trash", role: .destructive) { model.remove([item.id], context: context); selected.removeAll() }
-                        } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de objeto")
-                    } else if selected.count > 1 {
-                        selectionMenu
-                    }
-                    Spacer(minLength: 2)
-                    Button { adjustZoom(0.8, size) } label: { ToolGlyph(symbol: "minus") }
-                        .accessibilityLabel("Alejar")
-                    Button {
-                        withAnimation(Design.motion(reduced: reduceMotion)) { model.camera = CanvasCamera() }
-                        model.save(context)
-                    } label: {
-                        Text("\(Int((camera.scale * 100).rounded()))%")
-                            .font(.system(.subheadline, design: .monospaced, weight: .bold))
-                            .frame(minWidth: 48, minHeight: 44)
-                    }.accessibilityLabel("Restablecer cámara")
-                    Button { adjustZoom(1.25, size) } label: { ToolGlyph(symbol: "plus") }
-                        .accessibilityLabel("Acercar")
-                    }.buttonStyle(.borderless)
-                }.padding(.horizontal, 16).padding(.top, 10).background(Design.paper)
-                    .overlay(alignment: .top) { Divider() }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                panel(size, count: objects.count, zoom: Int((camera.scale * 100).rounded()))
             }
         }
+    }
+
+    var body: some View {
+        workspace
         .navigationTitle(board.title).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if presented {
