@@ -88,7 +88,8 @@ struct AlignmentResult: Equatable {
 }
 
 enum CanvasAlignment {
-    static func snap(moving: CGRect, delta: CGSize, targets: [CGRect], scale: CGFloat) -> AlignmentResult {
+    static func snap(moving: CGRect, delta: CGSize, targets: [CGRect], scale: CGFloat, magnetic: Bool = true) -> AlignmentResult {
+        guard magnetic else { return AlignmentResult(delta: delta, vertical: nil, horizontal: nil) }
         let rect = moving.offsetBy(dx: delta.width, dy: delta.height)
         let tolerance = 7 / max(scale, 0.01)
         func nearest(_ values: [CGFloat], _ references: [CGFloat]) -> (CGFloat, CGFloat)? {
@@ -96,15 +97,15 @@ enum CanvasAlignment {
             for source in values {
                 for target in references {
                     let gap = target - source
-                    if abs(gap) <= tolerance && (best == nil || abs(gap) < abs(best!.0)) {
+                    if abs(gap) <= tolerance && (best == nil || abs(gap) < abs(best!.0) || (abs(gap) == abs(best!.0) && target < best!.1)) {
                         best = (gap, target)
                     }
                 }
             }
             return best
         }
-        let x = nearest([rect.minX, rect.midX, rect.maxX], targets.flatMap { [$0.minX, $0.midX, $0.maxX] })
-        let y = nearest([rect.minY, rect.midY, rect.maxY], targets.flatMap { [$0.minY, $0.midY, $0.maxY] })
+        let x = nearest([rect.minX, rect.maxX], targets.flatMap { [$0.minX, $0.maxX] })
+        let y = nearest([rect.minY, rect.maxY], targets.flatMap { [$0.minY, $0.maxY] })
         return AlignmentResult(delta: CGSize(width: delta.width + (x?.0 ?? 0), height: delta.height + (y?.0 ?? 0)),
                                vertical: x?.1, horizontal: y?.1)
     }

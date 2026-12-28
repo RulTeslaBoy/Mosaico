@@ -1,10 +1,10 @@
-# Estado de funcionalidades — 0.3.3-alpha
+# Estado de funcionalidades — 0.4.0-alpha
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
 | Módulo | Implementado en código | Pendiente / validación |
 |---|---|---|
-| Biblioteca | crear notas, carpetas planas y lienzos; filtro y búsqueda básica | mover/renombrar/eliminar carpetas, etiquetas, favoritos, búsqueda indexada |
+| Biblioteca | proyectos, notas y lienzos, traslado entre proyectos, búsqueda por palabras y fechas | mover/renombrar/eliminar carpetas, etiquetas, favoritos, búsqueda indexada |
 | Editor | bloques texto, imagen, documento, enlace a lienzo; altura dinámica; RTF con negrita, cursiva, subrayado, tachado y tamaño de encabezado | listas, tablas, formato avanzado, hipervínculos inline, PhotosPicker, IME/Dynamic Type en iPhone |
 | Orden | flechas arriba/abajo, arrastre por asa, animación e historial de 60 operaciones por sesión | historial global, inserción intermedia |
 | Lienzo vinculado | crear o elegir lienzo existente, miniatura esquemática, cierre y ancla por ID y distancia local | precisión de scroll y selección en pruebas reales, enlaces desde lienzo a notas/lienzos |
@@ -44,3 +44,7 @@ Implementados panel de capas, grupos planos, escala y giro conjuntos, conexiones
 ## Fase 0.3.3 en revisión
 
 Alineación y distribución por límites rotados y duplicación de selecciones. Las pruebas de geometría cubren 100, 500 y 1000 objetos sintéticos. No miden memoria, latencia ni fluidez de la interfaz en iPhone. Consultar el commit vigente en Actions para conocer los resultados.
+
+## 0.4.0 en revisión
+
+Inicio por proyectos con miniaturas, filtros de modificación y búsqueda local. Los filtros se combinan dentro del proyecto activo. Se conserva el esquema V1 y la fecha updatedAt existente, que puede cambiar al guardar la cámara. Sin OCR, índice de adjuntos ni búsqueda por fecha de creación. La atracción durante el arrastre usa los extremos de la caja envolvente de la selección, incluidos los objetos girados. Pendientes pruebas físicas de rendimiento y accesibilidad.

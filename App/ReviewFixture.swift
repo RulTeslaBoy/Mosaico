@@ -34,7 +34,17 @@ import ImageIO
         guard CGImageDestinationFinalize(gif) else { throw ImageDecodeError.invalidFrame }
         let asset = Asset(sha256: name, originalName: "Órbita.gif", relativePath: name,
                           typeIdentifier: "com.compuserve.gif", byteCount: Int64(try Data(contentsOf: url).count))
-        let board = Board(title: "Estudio de movimiento")
+        let studio = Folder(name: "Estudio")
+        let print = Folder(name: "Editorial")
+        context.insert(studio)
+        context.insert(print)
+        let layout = Note(title: "Retícula y tipografía", folderID: print.id)
+        layout.updatedAt = Date().addingTimeInterval(-864000)
+        context.insert(layout)
+        let palette = Note(title: "Paleta de color", folderID: studio.id)
+        palette.updatedAt = Date().addingTimeInterval(-86400)
+        context.insert(palette)
+        let board = Board(title: "Estudio de movimiento", folderID: studio.id)
         context.insert(asset)
         context.insert(board)
         let image = BoardElement(kind: .image, x: -30, y: -130, zIndex: 1)
@@ -47,7 +57,7 @@ import ImageIO
         card.width = 230
         card.board = board
         context.insert(card)
-        let note = Note(title: "Movimiento")
+        let note = Note(title: "Movimiento", folderID: studio.id)
         context.insert(note)
         let model = NoteEditorModel(note: note)
         model.append(.canvas, context: context, board: board)

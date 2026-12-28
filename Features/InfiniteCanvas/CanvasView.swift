@@ -41,7 +41,7 @@ struct CanvasView: View {
     @State private var layers = false
     @State private var barHeight: CGFloat = 140
     @State private var multiple = false
-    @State private var snapping = true
+    @AppStorage("canvas.magneticEdges") private var snapping = true
     @GestureState private var transform: CanvasTransform?
     private let plane = "canvas-plane"
     private var single: BoardElement? {
@@ -83,9 +83,8 @@ struct CanvasView: View {
         let moving = all.filter { ids.contains($0.key) }
         let union = moving.values.reduce(CGRect.null) { $0.union($1.bounds) }
         let delta = CGSize(width: translation.width / camera.scale, height: translation.height / camera.scale)
-        let targets = all.filter { !ids.contains($0.key) }.values.map(\.bounds)
-        let aligned = snapping ? CanvasAlignment.snap(moving: union, delta: delta, targets: targets, scale: camera.scale) :
-            AlignmentResult(delta: delta, vertical: nil, horizontal: nil)
+        let targets = snapping ? all.filter { !ids.contains($0.key) }.values.map(\.bounds) : []
+        let aligned = CanvasAlignment.snap(moving: union, delta: delta, targets: targets, scale: camera.scale, magnetic: snapping)
         return CanvasTransform(poses: moving.mapValues { $0.translated(aligned.delta) },
                                vertical: aligned.vertical, horizontal: aligned.horizontal)
     }
@@ -335,9 +334,21 @@ struct CanvasView: View {
                 })
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
-                    ArchiveMark(number: selected.isEmpty ? objects.count : selected.count,
-                                title: selected.isEmpty ? "Objetos" : "Selección")
-                        .accessibilityIdentifier("canvas.selection")
+                    HStack(spacing: 12) {
+                        ArchiveMark(number: selected.isEmpty ? objects.count : selected.count,
+                                    title: selected.isEmpty ? "Objetos" : "Selección")
+                            .accessibilityIdentifier("canvas.selection")
+                        Button {
+                            snapping.toggle()
+                            Design.tick()
+                        } label: {
+                            Label(snapping ? "Magnético" : "Libre", systemImage: snapping ? "align.horizontal.left" : "arrow.up.and.down.and.arrow.left.and.right")
+                                .font(.system(.caption, design: .monospaced, weight: .bold))
+                                .foregroundStyle(snapping ? Design.accent : Design.ink)
+                                .frame(minHeight: 44)
+                        }.accessibilityLabel(snapping ? "Magnético" : "Libre")
+                            .accessibilityHint("Alterna el ajuste a los bordes al arrastrar")
+                    }
                     HStack(spacing: 0) {
                         readout
                         tools(size)
@@ -397,7 +408,6 @@ struct CanvasView: View {
                 }.accessibilityLabel("Selección múltiple").accessibilityAddTraits(multiple ? .isSelected : [])
                 Menu {
                     Button("Renombrar", systemImage: "pencil") { renaming = true }
-                    Button(snapping ? "Desactivar guías" : "Activar guías", systemImage: "ruler") { snapping.toggle() }
                     Button("Seleccionar todo", systemImage: "checkmark.square") {
                         multiple = true
                         selected = Set(board.objects.map(\.id))
