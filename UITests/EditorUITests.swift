@@ -9,7 +9,7 @@ final class EditorUITests: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: 5), "No apareció el botón \(name)")
             button.tap()
         }
-        app.launchArguments += ["-AppleInterfaceStyle", "Light"]
+        app.launchEnvironment["MOSAICO_UI_TEST"] = "1"
         app.launch()
         XCTAssertTrue(app.navigationBars["Mosaico"].waitForExistence(timeout: 10))
         tap("Crear")
@@ -32,16 +32,29 @@ final class EditorUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         for mode in ["Light", "Dark"] {
-            app.launchArguments = ["-AppleInterfaceStyle", mode]
+            app.launchEnvironment = ["MOSAICO_UI_TEST": "1", "MOSAICO_APPEARANCE": mode]
+            app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_MX"]
             app.launch()
             app.buttons["Crear"].tap()
             app.buttons["Nueva nota"].tap()
             let field = app.textViews["Bloque de texto"]
             XCTAssertTrue(field.waitForExistence(timeout: 6))
+            let mark = app.descendants(matching: .any)["page." + mode]
+            XCTAssertTrue(mark.waitForExistence(timeout: 5))
             field.tap()
-            field.typeText("Contraste y ritmo visual")
+            field.typeText("Dirección de arte")
+            app.buttons["Listo"].firstMatch.tap()
+            app.buttons["Añadir bloque"].tap()
+            app.buttons["Lienzo"].tap()
+            app.buttons["Crear nuevo lienzo"].tap()
+            app.buttons["Añadir bloque"].tap()
+            app.buttons["Texto"].tap()
+            let second = app.textViews.matching(identifier: "Bloque de texto").element(boundBy: 1)
+            XCTAssertTrue(second.waitForExistence(timeout: 5))
+            second.tap()
+            second.typeText("Explorar el contraste entre fotografía en blanco y negro y detalles en rojo.")
             app.buttons["Organizar"].tap()
-            XCTAssertTrue(app.buttons["Bajar bloque"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons.matching(identifier: "Bajar bloque").firstMatch.waitForExistence(timeout: 5))
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "Mosaico-" + mode
             shot.lifetime = .keepAlways

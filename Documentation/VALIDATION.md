@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+[02e6dd4](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52211465655) pasó 10 pruebas unitarias y 2 de interfaz, además de Release sin firma. Las dos capturas originales salieron claras. La prueba posterior fuerza el aspecto solo en Debug, usa datos temporales y comprueba el modo efectivo mediante accesibilidad.
+
 Pruebas de historial, restauración de vínculos, reflujo y deshacer/rehacer en la interfaz. El flujo genera adjuntos de XCTest para inspeccionar los dos modos. Verificar manualmente contraste, arrastre largo, teclado chino, selección mixta y retorno de lienzo tras rotación. Consultar el resultado de Actions para la revisión actual.
 
 

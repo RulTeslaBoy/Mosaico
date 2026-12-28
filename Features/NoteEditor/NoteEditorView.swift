@@ -6,6 +6,7 @@ import UIKit
 struct NoteEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \Board.updatedAt, order: .reverse) private var boards: [Board]
     @Bindable var note: Note
@@ -33,6 +34,7 @@ struct NoteEditorView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 ArchiveMark(number: model.blocks.count, title: "Bloques")
+                    .accessibilityIdentifier(scheme == .dark ? "page.Dark" : "page.Light")
                 TextField("Sin título", text: Binding(get: { note.title }, set: {
                     model.rename($0, context: context)
                 }), axis: .vertical)
@@ -132,7 +134,7 @@ struct NoteEditorView: View {
             Button("Lienzo", systemImage: "square.dashed") { boardPicker = true }
         } label: {
             Label("Añadir bloque", systemImage: "plus.circle").frame(maxWidth: .infinity).padding(12)
-                .background(Design.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Design.radius))
+                .overlay { RoundedRectangle(cornerRadius: Design.radius).strokeBorder(Design.accent, lineWidth: 1) }
         }.disabled(busy)
     }
     @ViewBuilder private func blockView(_ block: Block) -> some View {
@@ -194,7 +196,7 @@ struct NoteEditorView: View {
                 }.buttonStyle(.borderless)
                     .transition(reduceMotion ? .identity : .opacity)
             }
-            blockView(block).frame(maxWidth: .infinity, alignment: .leading)
+            blockView(block).allowsHitTesting(!organizing).frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, organizing ? 6 : 0)
         .overlay {
