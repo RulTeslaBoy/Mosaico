@@ -1,4 +1,4 @@
-# Estado de funcionalidades — 0.3.0-alpha
+# Estado de funcionalidades — 0.3.2-alpha
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
@@ -36,3 +36,7 @@ El borde de los bloques con vista previa pertenece a la fila. La pinza toma como
 ## Fase 0.3.1
 
 Transformaciones calculadas en coordenadas de mundo y previsualizadas mediante GestureState. Se guarda SwiftData al terminar el gesto, con los campos existentes de centro, tamaño y rotación. Selección múltiple temporal, movimiento conjunto y guías de alineación de cajas delimitadoras (bordes y centros, tolerancia de siete puntos de pantalla). Se conserva la proporción de imagen y la esquina opuesta; rotación suave con ajuste de ángulo cercano. La selección conjunta todavía no transforma las dimensiones ni la rotación del conjunto. Agrupación persistente, capas, conectores e historial del lienzo corresponden a 0.3.2. Se añadieron pruebas puras y una prueba UI de tiradores, giro y selección.
+
+## Fase 0.3.2 en revisión
+
+Implementados panel de capas, grupos planos, escala y giro conjuntos, conexiones rectas, historial de objetos por sesión y encuadre limitado a 15–600 %. El historial excluye cámara y título. Agrupar una selección que incluye grupos sustituye esos grupos por uno solo. Los conectores se dibujan detrás de los objetos y se ocultan si los extremos se superponen en el trayecto. Sin migración del esquema V1. Pendientes de validación en dispositivo físico los gestos, accesibilidad y consumo de memoria en lienzos grandes. Consultar el resultado de Actions del PR para la validación automatizada.

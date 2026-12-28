@@ -46,3 +46,7 @@ ImageIO obtiene metadata y decodifica un frame a demanda con miniatura limitada;
 - No se cargan todos los fotogramas ni originales simultáneamente. Las miniaturas se generan asíncronamente. Futuro: cache LRU, límites de pixeles al exportar, cancelación y manejo de archivos enormes.
 - Animación spring en cambios estructurales, no por pulsación del teclado. Respeta Reduce Motion. Interfaz basada en colores semánticos de sistema y SF Symbols.
 - Los archivos temporales de exportación son privados en el sandbox; limpieza periódica pendiente. Backup completo con manifiesto, verificación de hashes y restauración transaccional es requisito previo para uso intensivo.
+
+## Relaciones de lienzo 0.3.2
+
+BoardElement conserva su esquema. Los registros group.v1, arrow.v1 y line.v1 contienen en text UUID separados por comas, en orden de origen a destino para las flechas. Board.objects filtra los elementos gráficos y Board.relations interpreta estos registros. La eliminación de un objeto retira sus relaciones en la misma operación. Una versión anterior podría mostrar las referencias como tarjetas, por lo que se desaconseja volver a abrir el lienzo con versiones anteriores. CanvasHistory conserva hasta 40 estados anteriores, sin archivos binarios, y restaura por UUID. Las transformaciones operan en coordenadas del mundo y solo se guardan al soltar.

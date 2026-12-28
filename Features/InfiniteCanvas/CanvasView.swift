@@ -4,20 +4,22 @@ import UniformTypeIdentifiers
 
 @MainActor @Observable final class CanvasModel {
     let board: Board
+    let history: CanvasHistory
     var camera: CanvasCamera
     var error: String?
     init(board: Board) {
         self.board = board
+        history = CanvasHistory(board)
         camera = CanvasCamera(center: CGPoint(x: board.cameraX, y: board.cameraY),
                               scale: min(max(board.zoom, Double(CanvasCamera.limits.lowerBound)), Double(CanvasCamera.limits.upperBound)))
     }
     func save(_ context: ModelContext) {
         board.cameraX = camera.center.x; board.cameraY = camera.center.y; board.zoom = camera.scale
         board.updatedAt = Date()
-        do { try context.save() } catch { self.error = error.localizedDescription }
+        do { try context.save(); history.record(board) } catch { self.error = error.localizedDescription }
     }
     func add(kind: ElementKind, context: ModelContext, asset: Asset? = nil) -> BoardElement {
-        let next = (board.elements.map(\.zIndex).max() ?? 0) + 1
+        let next = (board.objects.map(\.zIndex).max() ?? 0) + 1
         let item = BoardElement(kind: kind, text: kind == .text ? "Nueva tarjeta" : "",
                                 x: camera.center.x, y: camera.center.y, zIndex: next)
         item.assetID = asset?.id; item.board = board; context.insert(item)
@@ -36,13 +38,15 @@ struct CanvasView: View {
     @GestureState private var pinch: MagnifyGesture.Value?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selected: Set<UUID> = []
+    @State private var layers = false
+    @State private var barHeight: CGFloat = 140
     @State private var multiple = false
     @State private var snapping = true
     @GestureState private var transform: CanvasTransform?
     private let plane = "canvas-plane"
     private var single: BoardElement? {
         guard selected.count == 1 else { return nil }
-        return board.elements.first { selected.contains($0.id) }
+        return board.objects.first { selected.contains($0.id) }
     }
     @State private var editing: BoardElement?
     @State private var importing = false
@@ -62,17 +66,17 @@ struct CanvasView: View {
         model.save(context)
     }
     private var poses: [UUID: ObjectPose] {
-        Dictionary(uniqueKeysWithValues: board.elements.map { ($0.id, $0.pose) })
+        Dictionary(uniqueKeysWithValues: board.objects.map { ($0.id, $0.pose) })
     }
     private func commit(_ result: CanvasTransform) {
-        for item in board.elements {
+        for item in board.objects {
             if let pose = result.poses[item.id] { item.apply(pose) }
         }
         model.save(context)
     }
     private func moveResult(_ id: UUID, _ translation: CGSize, _ camera: CanvasCamera) -> CanvasTransform {
         let all = poses
-        let ids = CanvasSelection.moving(id, selected: selected)
+        let ids = selected.contains(id) ? selected : board.unit(id)
         let moving = all.filter { ids.contains($0.key) }
         let union = moving.values.reduce(CGRect.null) { $0.union($1.bounds) }
         let delta = CGSize(width: translation.width / camera.scale, height: translation.height / camera.scale)
@@ -88,13 +92,26 @@ struct CanvasView: View {
                 state = moveResult(id, value.translation, camera)
             }.onEnded { value in
                 let result = moveResult(id, value.translation, camera)
-                selected = CanvasSelection.moving(id, selected: selected)
+                selected = Set(result.poses.keys)
                 commit(result)
             }
     }
 
     private func handleResult(_ item: BoardElement, corner: ResizeCorner?,
                               value: DragGesture.Value, camera: CanvasCamera, viewport: CGSize) -> CanvasTransform {
+        if selected.count > 1 {
+            let group = SelectionGeometry(members: poses.filter { selected.contains($0.key) })
+            let result: [UUID: ObjectPose]
+            if let corner {
+                let delta = CGSize(width: value.translation.width / camera.scale, height: value.translation.height / camera.scale)
+                result = group.scaled(corner, delta: delta)
+            } else {
+                let angle = group.frame.rotated(from: camera.world(value.startLocation, viewport: viewport),
+                                                to: camera.world(value.location, viewport: viewport)).degrees
+                result = group.rotated(angle)
+            }
+            return CanvasTransform(poses: result, vertical: nil, horizontal: nil)
+        }
         let pose = item.pose
         let updated: ObjectPose
         if let corner {
@@ -118,7 +135,13 @@ struct CanvasView: View {
     }
 
     @ViewBuilder private func handles(_ item: BoardElement, _ camera: CanvasCamera, _ size: CGSize) -> some View {
-        let pose = transform?.poses[item.id] ?? item.pose
+        let pose = selected.count > 1 ? SelectionGeometry(members: displayed.filter { selected.contains($0.key) }).frame :
+            (transform?.poses[item.id] ?? item.pose)
+        if selected.count > 1 {
+            Rectangle().stroke(Design.accent, style: StrokeStyle(lineWidth: 1, dash: [5,4]))
+                .frame(width: pose.size.width * camera.scale, height: pose.size.height * camera.scale)
+                .position(camera.screen(pose.center, viewport: size)).allowsHitTesting(false)
+        }
         if min(pose.size.width, pose.size.height) * camera.scale >= 68 {
             let top = camera.screen(pose.point(CGPoint(x: 0, y: -pose.size.height/2)), viewport: size)
             let rotation = camera.screen(pose.point(CGPoint(x: 0, y: -pose.size.height/2 - 38/camera.scale)), viewport: size)
@@ -157,6 +180,57 @@ struct CanvasView: View {
         }
     }
 
+    private var displayed: [UUID: ObjectPose] {
+        poses.merging(transform?.poses ?? [:]) { _, new in new }
+    }
+
+    private var selectionMenu: some View {
+        Menu {
+            Button("Agrupar", systemImage: "square.stack") {
+                model.link(.group, ids: selected, context: context)
+                multiple = false
+            }.disabled(selected.first.map { board.unit($0) == selected } ?? false)
+            Button("Desagrupar", systemImage: "square.split.2x1") {
+                model.ungroup(selected, context: context)
+                selected.removeAll()
+            }.disabled(!board.relations.contains { $0.kind == .group && !selected.isDisjoint(with: $0.members) })
+            if selected.count == 2 {
+                Button("Conectar", systemImage: "minus") { model.link(.line, ids: selected, context: context) }
+                Button("Flecha", systemImage: "arrow.right") { model.link(.arrow, ids: selected, context: context) }
+                Button("Flecha inversa", systemImage: "arrow.left") {
+                    model.link(.arrow, ids: selected, reverse: true, context: context)
+                }
+            }
+            Button("Eliminar selección", systemImage: "trash", role: .destructive) {
+                model.remove(selected, context: context)
+                selected.removeAll()
+            }
+        } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de selección")
+    }
+
+    @ViewBuilder private func tools(_ size: CGSize) -> some View {
+        Button {
+            selected.removeAll()
+            model.step(redo: false, context: context)
+        } label: { ToolGlyph(symbol: "arrow.uturn.backward") }
+            .accessibilityLabel("Deshacer en lienzo").disabled(!model.history.canUndo)
+        Button {
+            selected.removeAll()
+            model.step(redo: true, context: context)
+        } label: { ToolGlyph(symbol: "arrow.uturn.forward") }
+            .accessibilityLabel("Rehacer en lienzo").disabled(!model.history.canRedo)
+        Button { layers = true } label: { ToolGlyph(symbol: "square.3.layers.3d") }
+            .accessibilityLabel("Capas")
+        Button {
+            let bounds = poses.values.reduce(CGRect.null) { $0.union($1.bounds) }
+            let viewport = CGSize(width: size.width, height: max(1, size.height - barHeight))
+            var fit = CanvasCamera.fitted(bounds, viewport: viewport)
+            if !bounds.isNull { fit.center.y += barHeight / (2 * fit.scale) }
+            withAnimation(Design.motion(reduced: reduceMotion)) { model.camera = fit }
+            model.save(context)
+        } label: { ToolGlyph(symbol: "viewfinder") }.accessibilityLabel("Encuadrar todo")
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
@@ -173,7 +247,8 @@ struct CanvasView: View {
                         .onEnded { value in
                             model.camera = model.camera.panned(value.translation); model.save(context)
                         })
-                ForEach(board.elements.sorted(by: { $0.zIndex < $1.zIndex })) { item in
+                ConnectorOverlay(relations: board.relations, poses: displayed, camera: camera, size: size)
+                ForEach(board.objects) { item in
                     let pose = transform?.poses[item.id] ?? item.pose
                     let active = selected.contains(item.id) || transform?.poses[item.id] != nil
                     if camera.visibleRect(viewport: size).intersects(pose.bounds) || active {
@@ -181,7 +256,10 @@ struct CanvasView: View {
                             asset: AssetRepository.find(item.assetID, context: context),
                             drag: moveGesture(item.id, camera),
                             onSelect: {
-                                selected = CanvasSelection.tapping(item.id, selected: selected, multiple: multiple)
+                                let unit = board.unit(item.id)
+                                if !multiple { selected = unit }
+                                else if selected.contains(item.id) { selected.subtract(unit) }
+                                else { selected.formUnion(unit) }
                                 Design.tick()
                             }, onOpen: {
                                 if item.kindRaw == ElementKind.text.rawValue { editing = item }
@@ -190,7 +268,7 @@ struct CanvasView: View {
                     }
                 }
                 guides(camera, size)
-                if let item = single { handles(item, camera, size) }
+                if let item = board.objects.first(where: { selected.contains($0.id) }) { handles(item, camera, size) }
             }
             .coordinateSpace(name: plane)
             .clipped()
@@ -201,9 +279,13 @@ struct CanvasView: View {
                 })
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
-                    ArchiveMark(number: selected.isEmpty ? board.elements.count : selected.count,
+                    HStack(spacing: 0) {
+                        ArchiveMark(number: selected.isEmpty ? board.objects.count : selected.count,
                                 title: selected.isEmpty ? "Objetos" : "Selección")
-                        .accessibilityIdentifier("canvas.selection")
+                            .accessibilityIdentifier("canvas.selection")
+                        Spacer()
+                        tools(size)
+                    }
                     Group {
                         if let item = single {
                             let pose = transform?.poses[item.id] ?? item.pose
@@ -227,9 +309,11 @@ struct CanvasView: View {
                             }
                             Button("Agrandar", systemImage: "plus.magnifyingglass") { item.width = min(3000, item.width * 1.2); item.height = min(3000, item.height * 1.2); model.save(context) }
                             Button("Reducir", systemImage: "minus.magnifyingglass") { item.width = max(60, item.width / 1.2); item.height = max(40, item.height / 1.2); model.save(context) }
-                            Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.elements.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
-                            Button("Eliminar", systemImage: "trash", role: .destructive) { context.delete(item); selected.removeAll(); model.save(context) }
+                            Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.objects.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
+                            Button("Eliminar", systemImage: "trash", role: .destructive) { model.remove([item.id], context: context); selected.removeAll() }
                         } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de objeto")
+                    } else if selected.count > 1 {
+                        selectionMenu
                     }
                     Spacer(minLength: 2)
                     Button { adjustZoom(0.8, size) } label: { ToolGlyph(symbol: "minus") }
@@ -247,6 +331,7 @@ struct CanvasView: View {
                     }.buttonStyle(.borderless)
                 }.padding(.horizontal, 16).padding(.top, 10).background(Design.paper)
                     .overlay(alignment: .top) { Divider() }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             }
         }
         .navigationTitle(board.title).navigationBarTitleDisplayMode(.inline)
@@ -268,7 +353,7 @@ struct CanvasView: View {
                     Button(snapping ? "Desactivar guías" : "Activar guías", systemImage: "ruler") { snapping.toggle() }
                     Button("Seleccionar todo", systemImage: "checkmark.square") {
                         multiple = true
-                        selected = Set(board.elements.map(\.id))
+                        selected = Set(board.objects.map(\.id))
                     }
                     Button("Deseleccionar", systemImage: "square") { selected.removeAll() }
                 } label: { Image(systemName: "ellipsis") }
@@ -279,6 +364,7 @@ struct CanvasView: View {
             TextField("Título", text: $board.title)
             Button("Listo") { model.save(context) }
         }
+        .sheet(isPresented: $layers) { CanvasLayers(model: model, selected: $selected) }
         .sheet(item: $editing, onDismiss: { model.save(context) }) { item in
             NavigationStack { TextElementEditor(item: item) }
         }
@@ -379,7 +465,7 @@ struct CanvasPreview: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let items = board.elements
+            let items = board.objects
             let bounds = items.reduce(CGRect.null) { box, item in
                 box.union(item.pose.bounds)
             }
@@ -388,7 +474,9 @@ struct CanvasPreview: View {
                  scale: min(size.width / max(safe.width, 1), size.height / max(safe.height, 1), 1))
             ZStack {
                 DotGrid(camera: camera)
-                ForEach(items.sorted(by: { $0.zIndex < $1.zIndex })) { item in
+                ConnectorOverlay(relations: board.relations, poses: Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.pose) }),
+                                 camera: camera, size: size)
+                ForEach(items) { item in
                     let height = max(1, item.height * camera.scale)
                     Group {
                         if items.count <= 24, let asset = AssetRepository.find(item.assetID, context: context) {
@@ -411,7 +499,7 @@ struct CanvasPreview: View {
 }
 
 
-@MainActor private extension BoardElement {
+@MainActor extension BoardElement {
     var pose: ObjectPose {
         ObjectPose(center: CGPoint(x: x, y: y), size: CGSize(width: width, height: height), degrees: rotation)
     }

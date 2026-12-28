@@ -127,3 +127,57 @@ struct CanvasTransform {
     let vertical: CGFloat?
     let horizontal: CGFloat?
 }
+
+struct SelectionGeometry {
+    let members: [UUID: ObjectPose]
+    var frame: ObjectPose {
+        let box = members.values.reduce(CGRect.null) { $0.union($1.bounds) }
+        return ObjectPose(center: CGPoint(x: box.midX, y: box.midY), size: box.size, degrees: 0)
+    }
+    func scaled(_ corner: ResizeCorner, delta: CGSize) -> [UUID: ObjectPose] {
+        let box = frame
+        let w = box.size.width, h = box.size.height
+        let projection = (delta.width * w * corner.x + delta.height * h * corner.y) / max(1, w*w + h*h)
+        var lower: CGFloat = 0
+        var upper = CGFloat.infinity
+        for pose in members.values {
+            lower = max(lower, 60 / pose.size.width, 40 / pose.size.height)
+            upper = min(upper, 3000 / pose.size.width, 3000 / pose.size.height)
+        }
+        let factor = min(max(1 + projection, min(1, lower)), max(1, upper))
+        let anchor = box.point(CGPoint(x: -corner.x*w/2, y: -corner.y*h/2))
+        return members.mapValues { pose in
+            let center = CGPoint(x: anchor.x + (pose.center.x - anchor.x)*factor,
+                                 y: anchor.y + (pose.center.y - anchor.y)*factor)
+            return ObjectPose(center: center, size: CGSize(width: pose.size.width*factor, height: pose.size.height*factor),
+                              degrees: pose.degrees)
+        }
+    }
+    func rotated(_ angle: Double) -> [UUID: ObjectPose] {
+        var box = frame
+        box.degrees = angle
+        return members.mapValues { pose in
+            let offset = CGPoint(x: pose.center.x - box.center.x, y: pose.center.y - box.center.y)
+            return ObjectPose(center: box.point(offset), size: pose.size,
+                              degrees: (pose.degrees + angle).truncatingRemainder(dividingBy: 360))
+        }
+    }
+}
+
+extension CanvasCamera {
+    static func fitted(_ bounds: CGRect, viewport: CGSize) -> Self {
+        guard !bounds.isEmpty else { return Self() }
+        let factor = min((viewport.width - 56) / bounds.width, (viewport.height - 56) / bounds.height)
+        return Self(center: CGPoint(x: bounds.midX, y: bounds.midY),
+                    scale: min(limits.upperBound, max(limits.lowerBound, factor)))
+    }
+}
+
+extension ObjectPose {
+    func edge(toward target: CGPoint) -> CGPoint {
+        let ray = rotate(CGPoint(x: target.x - center.x, y: target.y - center.y), by: -degrees)
+        let length = max(abs(ray.x) / size.width, abs(ray.y) / size.height) * 2
+        guard length > 0 else { return center }
+        return point(CGPoint(x: ray.x / length, y: ray.y / length))
+    }
+}
