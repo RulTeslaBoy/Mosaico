@@ -1,4 +1,4 @@
-# Estado de funcionalidades — 0.2.0-alpha
+# Estado de funcionalidades — 0.3.0-alpha
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
@@ -32,3 +32,7 @@ Se mantiene el esquema V1. Se ajustaron el aislamiento de la respuesta háptica,
 ## Revisión visual del editor, el lienzo y el visor
 
 El borde de los bloques con vista previa pertenece a la fila. La pinza toma como referencia el punto inicial del gesto. La barra de zoom y los controles del GIF comparten iconos sin contornos circulares. Quick Look y AVKit mantienen sus controles nativos. La prueba de interfaz usa en Debug un GIF sintético de doce cuadros, una nota y un lienzo en memoria. Verificar en el artefacto de Actions las capturas del editor, del lienzo y del visor en ambos modos.
+
+## Fase 0.3.1
+
+Transformaciones calculadas en coordenadas de mundo y previsualizadas mediante GestureState. Se guarda SwiftData al terminar el gesto, con los campos existentes de centro, tamaño y rotación. Selección múltiple temporal, movimiento conjunto y guías de alineación de cajas delimitadoras (bordes y centros, tolerancia de siete puntos de pantalla). Se conserva la proporción de imagen y la esquina opuesta; rotación suave con ajuste de ángulo cercano. La selección conjunta todavía no transforma las dimensiones ni la rotación del conjunto. Agrupación persistente, capas, conectores e historial del lienzo corresponden a 0.3.2. Se añadieron pruebas puras y una prueba UI de tiradores, giro y selección.

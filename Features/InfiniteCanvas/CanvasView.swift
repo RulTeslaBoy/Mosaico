@@ -35,7 +35,15 @@ struct CanvasView: View {
     @GestureState private var pan: CGSize = .zero
     @GestureState private var pinch: MagnifyGesture.Value?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var selected: UUID?
+    @State private var selected: Set<UUID> = []
+    @State private var multiple = false
+    @State private var snapping = true
+    @GestureState private var transform: CanvasTransform?
+    private let plane = "canvas-plane"
+    private var single: BoardElement? {
+        guard selected.count == 1 else { return nil }
+        return board.elements.first { selected.contains($0.id) }
+    }
     @State private var editing: BoardElement?
     @State private var importing = false
     @State private var busy = false
@@ -53,6 +61,102 @@ struct CanvasView: View {
         }
         model.save(context)
     }
+    private var poses: [UUID: ObjectPose] {
+        Dictionary(uniqueKeysWithValues: board.elements.map { ($0.id, $0.pose) })
+    }
+    private func commit(_ result: CanvasTransform) {
+        for item in board.elements {
+            if let pose = result.poses[item.id] { item.apply(pose) }
+        }
+        model.save(context)
+    }
+    private func moveResult(_ id: UUID, _ translation: CGSize, _ camera: CanvasCamera) -> CanvasTransform {
+        let all = poses
+        let ids = CanvasSelection.moving(id, selected: selected)
+        let moving = all.filter { ids.contains($0.key) }
+        let union = moving.values.reduce(CGRect.null) { $0.union($1.bounds) }
+        let delta = CGSize(width: translation.width / camera.scale, height: translation.height / camera.scale)
+        let targets = all.filter { !ids.contains($0.key) }.values.map(\.bounds)
+        let aligned = snapping ? CanvasAlignment.snap(moving: union, delta: delta, targets: targets, scale: camera.scale) :
+            AlignmentResult(delta: delta, vertical: nil, horizontal: nil)
+        return CanvasTransform(poses: moving.mapValues { $0.translated(aligned.delta) },
+                               vertical: aligned.vertical, horizontal: aligned.horizontal)
+    }
+    private func moveGesture(_ id: UUID, _ camera: CanvasCamera) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(plane))
+            .updating($transform) { value, state, _ in
+                state = moveResult(id, value.translation, camera)
+            }.onEnded { value in
+                let result = moveResult(id, value.translation, camera)
+                selected = CanvasSelection.moving(id, selected: selected)
+                commit(result)
+            }
+    }
+
+    private func handleResult(_ item: BoardElement, corner: ResizeCorner?,
+                              value: DragGesture.Value, camera: CanvasCamera, viewport: CGSize) -> CanvasTransform {
+        let pose = item.pose
+        let updated: ObjectPose
+        if let corner {
+            updated = pose.resized(corner: corner,
+                delta: CGSize(width: value.translation.width / camera.scale, height: value.translation.height / camera.scale),
+                proportional: item.kindRaw == ElementKind.image.rawValue)
+        } else {
+            updated = pose.rotated(from: camera.world(value.startLocation, viewport: viewport),
+                                   to: camera.world(value.location, viewport: viewport))
+        }
+        return CanvasTransform(poses: [item.id: updated], vertical: nil, horizontal: nil)
+    }
+    private func handleGesture(_ item: BoardElement, _ corner: ResizeCorner?,
+                               _ camera: CanvasCamera, _ size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 1, coordinateSpace: .named(plane))
+            .updating($transform) { value, state, _ in
+                state = handleResult(item, corner: corner, value: value, camera: camera, viewport: size)
+            }.onEnded { value in
+                commit(handleResult(item, corner: corner, value: value, camera: camera, viewport: size))
+            }
+    }
+
+    @ViewBuilder private func handles(_ item: BoardElement, _ camera: CanvasCamera, _ size: CGSize) -> some View {
+        let pose = transform?.poses[item.id] ?? item.pose
+        if min(pose.size.width, pose.size.height) * camera.scale >= 68 {
+            let top = camera.screen(pose.point(CGPoint(x: 0, y: -pose.size.height/2)), viewport: size)
+            let rotation = camera.screen(pose.point(CGPoint(x: 0, y: -pose.size.height/2 - 38/camera.scale)), viewport: size)
+            Path { path in path.move(to: top); path.addLine(to: rotation) }
+                .stroke(Design.accent, lineWidth: 1).allowsHitTesting(false)
+            ForEach(ResizeCorner.allCases, id: \.self) { corner in
+                Rectangle().fill(Design.paper).overlay { Rectangle().strokeBorder(Design.accent, lineWidth: 1.5) }
+                    .frame(width: 10, height: 10)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Redimensionar " + corner.label)
+                    .accessibilityIdentifier("resize." + corner.rawValue)
+                    .gesture(handleGesture(item, corner, camera, size))
+                    .position(camera.screen(corner.point(in: pose), viewport: size))
+            }
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Design.accent)
+                .frame(width: 24, height: 24).background(Design.paper)
+                .overlay { Rectangle().strokeBorder(Design.accent) }
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+                .accessibilityLabel("Girar objeto").accessibilityIdentifier("rotate.handle")
+                .gesture(handleGesture(item, nil, camera, size))
+                .position(rotation)
+        }
+    }
+    @ViewBuilder private func guides(_ camera: CanvasCamera, _ size: CGSize) -> some View {
+        if let vertical = transform?.vertical {
+            let x = camera.screen(CGPoint(x: vertical, y: 0), viewport: size).x
+            Path { path in path.move(to: CGPoint(x: x,y: 0)); path.addLine(to: CGPoint(x: x,y: size.height)) }
+                .stroke(Design.accent, style: StrokeStyle(lineWidth: 1, dash: [5,4])).allowsHitTesting(false)
+        }
+        if let horizontal = transform?.horizontal {
+            let y = camera.screen(CGPoint(x: 0, y: horizontal), viewport: size).y
+            Path { path in path.move(to: CGPoint(x: 0,y: y)); path.addLine(to: CGPoint(x: size.width,y: y)) }
+                .stroke(Design.accent, style: StrokeStyle(lineWidth: 1, dash: [5,4])).allowsHitTesting(false)
+        }
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
@@ -63,29 +167,32 @@ struct CanvasView: View {
                 DotGrid(camera: camera)
                     .background(Design.paper)
                     .contentShape(Rectangle())
-                    .onTapGesture { selected = nil }
+                    .onTapGesture { selected.removeAll() }
                     .gesture(DragGesture(minimumDistance: 3)
                         .updating($pan) { value, state, _ in state = value.translation }
                         .onEnded { value in
                             model.camera = model.camera.panned(value.translation); model.save(context)
                         })
                 ForEach(board.elements.sorted(by: { $0.zIndex < $1.zIndex })) { item in
-                    if camera.visibleRect(viewport: size).intersects(CGRect(
-                        x: item.x - item.width / 2, y: item.y - item.height / 2,
-                        width: item.width, height: item.height)) || selected == item.id {
-                        CanvasItemView(item: item, camera: camera, size: size, selected: selected == item.id,
+                    let pose = transform?.poses[item.id] ?? item.pose
+                    let active = selected.contains(item.id) || transform?.poses[item.id] != nil
+                    if camera.visibleRect(viewport: size).intersects(pose.bounds) || active {
+                        CanvasItemView(item: item, pose: pose, camera: camera, size: size, selected: active,
                             asset: AssetRepository.find(item.assetID, context: context),
-                            onSelect: { selected = item.id },
-                            onOpen: {
+                            onSelect: {
+                                selected = CanvasSelection.tapping(item.id, selected: selected, multiple: multiple)
+                                Design.tick()
+                            }, onOpen: {
                                 if item.kindRaw == ElementKind.text.rawValue { editing = item }
                                 else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
-                            }, onMove: { translation in
-                                item.x += translation.width / camera.scale; item.y += translation.height / camera.scale
-                                model.save(context)
                             })
+                            .gesture(moveGesture(item.id, camera))
                     }
                 }
+                guides(camera, size)
+                if let item = single { handles(item, camera, size) }
             }
+            .coordinateSpace(name: plane)
             .clipped()
             .simultaneousGesture(MagnifyGesture()
                 .updating($pinch) { value, state, _ in state = value }
@@ -94,13 +201,25 @@ struct CanvasView: View {
                 })
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 4) {
-                    ArchiveMark(number: board.elements.count, title: board.elements.count == 1 ? "Objeto" : "Objetos")
+                    ArchiveMark(number: selected.isEmpty ? board.elements.count : selected.count,
+                                title: selected.isEmpty ? "Objetos" : "Selección")
+                        .accessibilityIdentifier("canvas.selection")
+                    Group {
+                        if let item = single {
+                            let pose = transform?.poses[item.id] ?? item.pose
+                            Text("\(Int(pose.size.width.rounded())) × \(Int(pose.size.height.rounded()))  /  \(Int(pose.degrees.rounded()))°")
+                                .accessibilityIdentifier("canvas.pose")
+                        } else {
+                            Text(multiple ? "Toca para añadir o quitar objetos" : "Toca un objeto para transformar")
+                        }
+                    }.font(.system(.caption, design: .monospaced)).foregroundStyle(Design.ink)
+                        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 0) {
-                    Button { let item = model.add(kind: .text, context: context); selected = item.id; editing = item } label: { ToolGlyph(symbol: "textformat") }
+                    Button { let item = model.add(kind: .text, context: context); selected = [item.id]; editing = item } label: { ToolGlyph(symbol: "textformat") }
                         .accessibilityLabel("Añadir tarjeta")
                     Button { importing = true } label: { ToolGlyph(symbol: "photo.badge.plus") }.accessibilityLabel("Importar imagen").disabled(busy)
                     Spacer()
-                    if let item = board.elements.first(where: { $0.id == selected }) {
+                    if let item = single {
                         Menu {
                             Button("Abrir", systemImage: "arrow.up.right") {
                                 if item.kindRaw == ElementKind.text.rawValue { editing = item }
@@ -109,7 +228,7 @@ struct CanvasView: View {
                             Button("Agrandar", systemImage: "plus.magnifyingglass") { item.width = min(3000, item.width * 1.2); item.height = min(3000, item.height * 1.2); model.save(context) }
                             Button("Reducir", systemImage: "minus.magnifyingglass") { item.width = max(60, item.width / 1.2); item.height = max(40, item.height / 1.2); model.save(context) }
                             Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.elements.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
-                            Button("Eliminar", systemImage: "trash", role: .destructive) { context.delete(item); selected = nil; model.save(context) }
+                            Button("Eliminar", systemImage: "trash", role: .destructive) { context.delete(item); selected.removeAll(); model.save(context) }
                         } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de objeto")
                     }
                     Spacer(minLength: 2)
@@ -135,7 +254,26 @@ struct CanvasView: View {
             if presented {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { model.save(context); dismiss() } }
             }
-            ToolbarItem(placement: .primaryAction) { Button("Renombrar", systemImage: "pencil") { renaming = true } }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    multiple.toggle()
+                    if !multiple && selected.count > 1 { selected.removeAll() }
+                    Design.tick()
+                } label: {
+                    Image(systemName: multiple ? "checkmark.square.fill" : "checkmark.square")
+                        .foregroundStyle(multiple ? Design.accent : Design.ink)
+                }.accessibilityLabel("Selección múltiple").accessibilityAddTraits(multiple ? .isSelected : [])
+                Menu {
+                    Button("Renombrar", systemImage: "pencil") { renaming = true }
+                    Button(snapping ? "Desactivar guías" : "Activar guías", systemImage: "ruler") { snapping.toggle() }
+                    Button("Seleccionar todo", systemImage: "checkmark.square") {
+                        multiple = true
+                        selected = Set(board.elements.map(\.id))
+                    }
+                    Button("Deseleccionar", systemImage: "square") { selected.removeAll() }
+                } label: { Image(systemName: "ellipsis") }
+                .accessibilityLabel("Opciones del lienzo")
+            }
         }
         .alert("Nombre del lienzo", isPresented: $renaming) {
             TextField("Título", text: $board.title)
@@ -153,7 +291,7 @@ struct CanvasView: View {
                     do {
                         let imported = try await AssetStorage.shared.ingest(url)
                         let asset = try AssetRepository.register(imported, context: context)
-                        selected = model.add(kind: .image, context: context, asset: asset).id
+                        selected = [model.add(kind: .image, context: context, asset: asset).id]
                     } catch { model.error = error.localizedDescription }
                 }
             case .failure(let error): model.error = error.localizedDescription
@@ -179,17 +317,16 @@ private struct TextElementEditor: View {
 
 private struct CanvasItemView: View {
     let item: BoardElement
+    let pose: ObjectPose
     let camera: CanvasCamera
     let size: CGSize
     let selected: Bool
     let asset: Asset?
     let onSelect: () -> Void
     let onOpen: () -> Void
-    let onMove: (CGSize) -> Void
-    @GestureState private var translation: CGSize = .zero
     var body: some View {
         Group {
-            if let asset { AssetThumbnail(asset: asset, height: item.height) }
+            if let asset { AssetThumbnail(asset: asset, height: pose.size.height) }
             else {
                 VStack(alignment: .leading, spacing: 9) {
                     Rectangle().fill(Design.accent).frame(width: 24, height: 3)
@@ -197,20 +334,20 @@ private struct CanvasItemView: View {
                 }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
-        .frame(width: item.width, height: item.height)
+        .frame(width: pose.size.width, height: pose.size.height)
         .background(Design.paper)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Design.accent : Design.rule, lineWidth: selected ? 2 : 1) }
-        .rotationEffect(.degrees(item.rotation))
+        .rotationEffect(.degrees(pose.degrees))
         .scaleEffect(camera.scale)
-        .position(camera.screen(CGPoint(x: item.x, y: item.y), viewport: size))
-        .offset(translation)
-        .gesture(DragGesture(minimumDistance: 4).updating($translation) { value, state, _ in state = value.translation }
-            .onEnded { value in onSelect(); onMove(value.translation) })
         .onTapGesture(count: 2, perform: onOpen)
         .onTapGesture(perform: onSelect)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(asset?.originalName ?? item.text)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: Text("Abrir")) { onOpen() }
+        .accessibilityIdentifier("canvas.item." + (asset?.originalName ?? item.text))
+        .position(camera.screen(pose.center, viewport: size))
     }
 }
 
@@ -241,7 +378,7 @@ struct CanvasPreview: View {
             let size = geo.size
             let items = board.elements
             let bounds = items.reduce(CGRect.null) { box, item in
-                box.union(CGRect(x: item.x-item.width/2, y: item.y-item.height/2, width: item.width, height: item.height))
+                box.union(item.pose.bounds)
             }
             let safe = bounds.isNull ? CGRect(x: -100, y: -100, width: 200, height: 200) : bounds.insetBy(dx: -15, dy: -15)
             let camera = CanvasCamera(center: CGPoint(x: safe.midX, y: safe.midY),
@@ -267,5 +404,19 @@ struct CanvasPreview: View {
                 }
             }
         }.background(Design.paper).accessibilityHidden(true)
+    }
+}
+
+
+@MainActor private extension BoardElement {
+    var pose: ObjectPose {
+        ObjectPose(center: CGPoint(x: x, y: y), size: CGSize(width: width, height: height), degrees: rotation)
+    }
+    func apply(_ pose: ObjectPose) {
+        x = pose.center.x
+        y = pose.center.y
+        width = pose.size.width
+        height = pose.size.height
+        rotation = pose.degrees
     }
 }
