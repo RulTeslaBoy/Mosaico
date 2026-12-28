@@ -113,8 +113,14 @@ final class EditorUITests: XCTestCase {
             capture("Seleccion-" + mode)
             let start = image.coordinate(withNormalizedOffset: CGVector(dx: 0.5,dy: 0.5))
             let oldFrame = image.frame
-            start.press(forDuration: 0.10, thenDragTo: start.withOffset(CGVector(dx: 26,dy: 25)))
+            let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "canvas.item.Órbita  /")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            let oldCard = card.frame
+            start.press(forDuration: 0.10, thenDragTo: start.withOffset(CGVector(dx: 46,dy: 40)))
             XCTAssertNotEqual(image.frame, oldFrame)
+            XCTAssertNotEqual(card.frame, oldCard)
+            XCTAssertEqual(image.frame.midX - oldFrame.midX, card.frame.midX - oldCard.midX, accuracy: 2)
+            XCTAssertEqual(image.frame.midY - oldFrame.midY, card.frame.midY - oldCard.midY, accuracy: 2)
             tap("Cerrar")
             tap("linkedAsset")
             tap("Fotograma siguiente")

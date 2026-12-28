@@ -70,17 +70,20 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Create or verify v0.2.0
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 6de230ede83e134c053859ff85516e540642a8ce
+          fetch-depth: 0
+      - name: Push verified tag without overwriting
         run: |
           set -euo pipefail
           target=6de230ede83e134c053859ff85516e540642a8ce
-          existing=$(gh api "repos/$GH_REPO/git/ref/tags/v0.2.0" --jq .object.sha 2>/dev/null || true)
+          test "$(git rev-parse HEAD)" = "$target"
+          existing=$(git ls-remote --tags origin refs/tags/v0.2.0 | cut -f1)
           if [ -n "$existing" ]; then
             test "$existing" = "$target"
           else
-            gh api --method POST "repos/$GH_REPO/git/refs" -f ref=refs/tags/v0.2.0 -f sha="$target"
+            git tag v0.2.0 "$target"
+            git push origin refs/tags/v0.2.0
           fi
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.2.0" --jq .object.sha)" = "$target"
+          test "$(git ls-remote --tags origin refs/tags/v0.2.0 | cut -f1)" = "$target"

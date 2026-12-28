@@ -179,6 +179,7 @@ struct CanvasView: View {
                     if camera.visibleRect(viewport: size).intersects(pose.bounds) || active {
                         CanvasItemView(item: item, pose: pose, camera: camera, size: size, selected: active,
                             asset: AssetRepository.find(item.assetID, context: context),
+                            drag: moveGesture(item.id, camera),
                             onSelect: {
                                 selected = CanvasSelection.tapping(item.id, selected: selected, multiple: multiple)
                                 Design.tick()
@@ -186,7 +187,6 @@ struct CanvasView: View {
                                 if item.kindRaw == ElementKind.text.rawValue { editing = item }
                                 else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
                             })
-                            .gesture(moveGesture(item.id, camera))
                     }
                 }
                 guides(camera, size)
@@ -315,13 +315,14 @@ private struct TextElementEditor: View {
     }
 }
 
-private struct CanvasItemView: View {
+private struct CanvasItemView<Move: Gesture>: View {
     let item: BoardElement
     let pose: ObjectPose
     let camera: CanvasCamera
     let size: CGSize
     let selected: Bool
     let asset: Asset?
+    let drag: Move
     let onSelect: () -> Void
     let onOpen: () -> Void
     var body: some View {
@@ -340,6 +341,8 @@ private struct CanvasItemView: View {
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Design.accent : Design.rule, lineWidth: selected ? 2 : 1) }
         .rotationEffect(.degrees(pose.degrees))
         .scaleEffect(camera.scale)
+        .contentShape(Rectangle())
+        .gesture(drag)
         .onTapGesture(count: 2, perform: onOpen)
         .onTapGesture(perform: onSelect)
         .accessibilityElement(children: .ignore)
