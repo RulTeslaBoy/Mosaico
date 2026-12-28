@@ -1,12 +1,14 @@
 # Mosaico · iOS 26
 
-Repositorio maestro **0.1.0-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
+Repositorio maestro **0.2.0-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
 
-**Estado.** En la [ejecución 52208212947](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52208212947), el commit ae30239 superó ocho pruebas en simulador y compiló en Release sin firma. Falta validar en un iPhone físico.
+## Editor 0.2.0
 
-## Revisión 0.1.0
+El diseño combina pestañas numeradas, controles circulares, tipografía de sistema y rojo adaptativo sobre fondo blanco o negro. Pulsa **Organizar** y arrastra el asa izquierda sobre el bloque cuya posición quieres ocupar, o usa las flechas. Selecciona texto para aplicar negrita, cursiva, subrayado, tachado o tamaño de encabezado desde el teclado.
 
-Rama de revisión `fix/stabilize-0.1.0` basada en el commit inicial de GitHub `2827414`. Los resultados y límites se registran en [Validación](Documentation/VALIDATION.md). Ejecuta `python3 scripts/test_ci.py` para comprobar los selectores sin Xcode.
+Las flechas curvas deshacen y rehacen las últimas 60 operaciones de la nota abierta. El historial se descarta al salir del editor. La cámara y las ediciones internas de un lienzo son independientes. El esquema SwiftData permanece en V1.
+
+Consulta [Validación](Documentation/VALIDATION.md) y el resultado de Actions del commit actual. La compilación de dispositivo no está firmada.
 
 ## Inicio desde Windows
 

@@ -20,7 +20,9 @@ struct NoteEditorView: View {
     @State private var offset: Double = 0
     @State private var returnOffset: Double?
     @State private var hasRestored = false
-    @State private var previousOrder: [UUID]?
+    @State private var frames: [UUID: CGRect] = [:]
+    @State private var dropID: UUID?
+    private var anchorKey: String { "reading." + note.id.uuidString }
     @State private var pendingDelete: Block?
 
     init(note: Note) {
@@ -30,27 +32,24 @@ struct NoteEditorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                TextField("Sin título", text: $note.title, axis: .vertical)
+                ArchiveMark(number: model.blocks.count, title: "Bloques")
+                TextField("Sin título", text: Binding(get: { note.title }, set: {
+                    model.rename($0, context: context)
+                }), axis: .vertical)
                     .font(.largeTitle.bold())
-                    .onChange(of: note.title) { _, _ in model.changed(context) }
+                Divider()
                 let ordered = model.blocks
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, block in
-                    HStack(alignment: .top, spacing: 8) {
-                        blockView(block).frame(maxWidth: .infinity, alignment: .leading)
-                        if organizing {
-                            VStack(spacing: 0) {
-                                Button { move(block, -1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
-                                    .disabled(index == 0).accessibilityLabel("Subir bloque")
-                                Button { move(block, 1) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
-                                    .disabled(index == ordered.count - 1).accessibilityLabel("Bajar bloque")
-                                Button(role: .destructive) { pendingDelete = block } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
-                                    .accessibilityLabel("Eliminar bloque")
-                            }.buttonStyle(.borderless)
-                        }
-                    }.id(block.id)
+                    row(block, index: index, count: ordered.count)
+                        .id(block.id)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            proxy.frame(in: .named("page"))
+                        } action: { rect in frames[block.id] = rect }
+
                 }
                 addMenu
             }.padding(20).frame(maxWidth: 720).frame(maxWidth: .infinity)
+                .coordinateSpace(name: "page")
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: Double.self) { geometry in
@@ -61,18 +60,22 @@ struct NoteEditorView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(organizing ? "Listo" : "Organizar") {
+                    endEditing()
                     withAnimation(Design.motion(reduced: reduceMotion)) { organizing.toggle() }
                 }
             }
-            ToolbarItem(placement: .secondaryAction) {
-                Button("Deshacer orden", systemImage: "arrow.uturn.backward") { restoreOrder() }.disabled(previousOrder == nil)
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Deshacer", systemImage: "arrow.uturn.backward") { history(redo: false) }
+                    .disabled(!model.canUndo)
+                Button("Rehacer", systemImage: "arrow.uturn.forward") { history(redo: true) }
+                    .disabled(!model.canRedo)
             }
         }
-        .task {
-            guard !hasRestored else { return }
+        .background(Design.paper)
+        .onChange(of: frames.count, initial: true) { _, count in
+            guard !hasRestored, count >= note.blocks.count else { return }
             hasRestored = true
-            await Task.yield()
-            position.scrollTo(y: note.readingOffset)
+            restoreReading()
         }
         .onDisappear { if route == nil && media == nil { saveReading() }; model.flush(context) }
         .onChange(of: scenePhase) { _, phase in
@@ -115,7 +118,7 @@ struct NoteEditorView: View {
         } message: { Text(model.error ?? "") }
         .confirmationDialog("¿Eliminar este bloque?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
             Button("Eliminar", role: .destructive) {
-                if let block = pendingDelete { model.remove(block, context: context); previousOrder = nil }
+                if let block = pendingDelete { withAnimation(Design.motion(reduced: reduceMotion)) { model.remove(block, context: context) } }
                 pendingDelete = nil
             }
             Button("Cancelar", role: .cancel) { pendingDelete = nil }
@@ -124,12 +127,12 @@ struct NoteEditorView: View {
     }
     private var addMenu: some View {
         Menu {
-            Button("Texto", systemImage: "text.alignleft") { model.append(.text, context: context); previousOrder = nil }
+            Button("Texto", systemImage: "text.alignleft") { model.append(.text, context: context) }
             Button("Imagen o documento", systemImage: "paperclip") { importing = true }
             Button("Lienzo", systemImage: "square.dashed") { boardPicker = true }
         } label: {
             Label("Añadir bloque", systemImage: "plus.circle").frame(maxWidth: .infinity).padding(12)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(Design.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Design.radius))
         }.disabled(busy)
     }
     @ViewBuilder private func blockView(_ block: Block) -> some View {
@@ -137,10 +140,8 @@ struct NoteEditorView: View {
         case .text:
             DynamicTextView(text: block.text, richText: block.richText,
                 selection: note.selectedBlockID == block.id ? NSRange(location: note.selectionLocation, length: note.selectionLength) : nil,
-                onChange: { text, rich in
-                    if block.text != text || block.richText != rich {
-                        block.text = text; block.richText = rich; model.changed(context)
-                    }
+                onChange: { text, rich, formatting in
+                    model.edit(block, text: text, rich: rich, formatting: formatting, context: context)
                 }, onSelection: { range in
                     note.selectedBlockID = block.id
                     note.selectionLocation = range.location; note.selectionLength = range.length
@@ -173,35 +174,92 @@ struct NoteEditorView: View {
         case nil: Label("Bloque de una versión no compatible", systemImage: "questionmark.square").surface()
         }
     }
+    private func row(_ block: Block, index: Int, count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if organizing {
+                HStack(spacing: 0) {
+                    Dial(symbol: "line.3.horizontal").foregroundStyle(Design.accent)
+                        .accessibilityLabel("Arrastrar bloque")
+                        .draggable(note.id.uuidString + "/" + block.id.uuidString) {
+                            ArchiveMark(number: index + 1, title: "Mover").frame(width: 150).surface()
+                        }
+                    Text(String(format: "%02d", index+1)).font(.system(.caption, design: .monospaced))
+                    Spacer()
+                    Button { move(block, -1) } label: { Dial(symbol: "chevron.up") }
+                        .disabled(index == 0).accessibilityLabel("Subir bloque")
+                    Button { move(block, 1) } label: { Dial(symbol: "chevron.down") }
+                        .disabled(index == count - 1).accessibilityLabel("Bajar bloque")
+                    Button(role: .destructive) { pendingDelete = block } label: { Dial(symbol: "trash") }
+                        .accessibilityLabel("Eliminar bloque")
+                }.buttonStyle(.borderless)
+                    .transition(reduceMotion ? .identity : .opacity)
+            }
+            blockView(block).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, organizing ? 6 : 0)
+        .overlay {
+            if organizing {
+                RoundedRectangle(cornerRadius: Design.radius)
+                    .strokeBorder(dropID == block.id ? Design.accent : Design.rule,
+                                  lineWidth: dropID == block.id ? 2 : 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .dropDestination(for: String.self) { values, _ in
+            guard organizing, values.count == 1, let token = values.first else { return false }
+            let parts = token.split(separator: "/")
+            guard parts.count == 2, String(parts[0]) == note.id.uuidString,
+                  let id = UUID(uuidString: String(parts[1])), id != block.id,
+                  model.blocks.contains(where: { $0.id == id }) else { return false }
+            withAnimation(Design.motion(reduced: reduceMotion)) {
+                model.move(id, to: index, context: context)
+            }
+            Design.tick()
+            return true
+        } isTargeted: { active in
+            if active { dropID = block.id } else if dropID == block.id { dropID = nil }
+        }
+    }
+    private func endEditing() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+    private func history(redo: Bool) {
+        endEditing()
+        withAnimation(Design.motion(reduced: reduceMotion)) {
+            if redo { model.redo(context) } else { model.undo(context) }
+        }
+        Design.tick()
+    }
     private func captureReading() {
         returnOffset = offset
         saveReading()
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        endEditing()
         model.flush(context)
     }
-    private func saveReading() { note.readingOffset = offset }
+    private func saveReading() {
+        note.readingOffset = offset
+        let ids = Set(note.blocks.map(\.id))
+        let anchor = ReadingAnchor.capture(CGFloat(offset), frames: frames.filter { ids.contains($0.key) })
+        UserDefaults.standard.set(anchor.flatMap { try? JSONEncoder().encode($0) }, forKey: anchorKey)
+    }
     private func restoreReading() {
-        if let stored = returnOffset { position.scrollTo(y: stored); note.readingOffset = stored }
+        let fallback = CGFloat(returnOffset ?? note.readingOffset)
+        let anchor = UserDefaults.standard.data(forKey: anchorKey).flatMap {
+            try? JSONDecoder().decode(ReadingAnchor.self, from: $0)
+        }
+        let target = anchor?.resolve(frames, fallback: fallback) ?? fallback
+        position.scrollTo(y: target)
+        offset = Double(target)
         returnOffset = nil
     }
     private func move(_ block: Block, _ delta: Int) {
-        previousOrder = model.blocks.map(\.id)
+        endEditing()
         withAnimation(Design.motion(reduced: reduceMotion)) { model.move(block.id, delta: delta, context: context) }
         Design.tick()
     }
-    private func restoreOrder() {
-        guard let ids = previousOrder, Set(ids) == Set(model.blocks.map(\.id)) else { previousOrder = nil; return }
-        withAnimation(Design.motion(reduced: reduceMotion)) {
-            let current = model.blocks
-            for (id, order) in zip(ids, BlockOrder.normalized(ids.count)) {
-                current.first(where: { $0.id == id })?.sortOrder = order
-            }
-        }
-        previousOrder = nil; model.persist(context)
-    }
     private func createLinkedBoard() {
         let board = Board(folderID: note.folderID); context.insert(board)
-        model.append(.canvas, context: context, board: board); previousOrder = nil
+        model.append(.canvas, context: context, board: board)
     }
     private func importAsset(_ url: URL) async {
         busy = true; defer { busy = false }
@@ -209,7 +267,7 @@ struct NoteEditorView: View {
             let imported = try await AssetStorage.shared.ingest(url)
             let asset = try AssetRepository.register(imported, context: context)
             let kind: BlockKind = UTType(asset.typeIdentifier)?.conforms(to: .image) == true ? .image : .document
-            model.append(kind, context: context, asset: asset); previousOrder = nil
+            model.append(kind, context: context, asset: asset)
         } catch { model.error = error.localizedDescription }
     }
 }

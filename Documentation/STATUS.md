@@ -1,13 +1,13 @@
-# Estado de funcionalidades — 0.1.0-alpha
+# Estado de funcionalidades — 0.2.0-alpha
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
 | Módulo | Implementado en código | Pendiente / validación |
 |---|---|---|
 | Biblioteca | crear notas, carpetas planas y lienzos; filtro y búsqueda básica | mover/renombrar/eliminar carpetas, etiquetas, favoritos, búsqueda indexada |
-| Editor | bloques texto, imagen, documento, enlace a lienzo; altura dinámica; RTF básico negrita/cursiva | listas, tablas, formato avanzado, hipervínculos inline, PhotosPicker, IME/Dynamic Type en iPhone |
-| Orden | flechas arriba/abajo, animación y deshacer último orden | drag & drop, undo/redo global, inserción intermedia |
-| Lienzo vinculado | crear o elegir lienzo existente, miniatura esquemática, cierre y restauración del offset | precisión de scroll y selección en pruebas reales, enlaces desde lienzo a notas/lienzos |
+| Editor | bloques texto, imagen, documento, enlace a lienzo; altura dinámica; RTF con negrita, cursiva, subrayado, tachado y tamaño de encabezado | listas, tablas, formato avanzado, hipervínculos inline, PhotosPicker, IME/Dynamic Type en iPhone |
+| Orden | flechas arriba/abajo, arrastre por asa, animación e historial de 60 operaciones por sesión | historial global, inserción intermedia |
+| Lienzo vinculado | crear o elegir lienzo existente, miniatura esquemática, cierre y ancla por ID y distancia local | precisión de scroll y selección en pruebas reales, enlaces desde lienzo a notas/lienzos |
 | Lienzo | pan, pinza, texto, imagen, movimiento, resize por menú, orden al frente, zoom persistente, culling | rotación interactiva, guías, conectores, dibujo, multiselección, exportación |
 | Multimedia | importación Archivos, miniaturas, metadatos, Quick Look, video, zoom básico | validación formatos JPG PNG HEIC TIFF WebP SVG AVIF PDF MP4/MOV; SVG mediante Quick Look si disponible; no codecs añadidos |
 | GIF | conteo, slider, avance/retroceso, duración por frame, reproducción, velocidad, tira de miniaturas pausada, extracción PNG | onion skin, compositing disposal y transparencia, rendimiento/timing |
@@ -24,7 +24,7 @@ Se mantiene el esquema V1. Se ajustaron el aislamiento de la respuesta háptica,
 1. Conservar las pruebas de CI en verde y revisar los avisos de compilación en cada cambio.
 2. Probar editor en iPhone: texto corto/largo, chino IME, selección, teclado, 20+ bloques, retorno de lienzo, persistencia.
 3. Probar GIF variados (delays, transparencia, disposal, paletas, animaciones largas) y comparar frames con un decodificador de referencia. Implementar composición manual si ImageIO no ofrece frames completos correctos.
-4. Backup/restore verificado y manejo de errores de origen/destino. Añadir PhotosPicker e historial de acciones.
+4. Backup/restore verificado y manejo de errores de origen/destino. Añadir PhotosPicker e pruebas de historial con archivos grandes.
 5. Medir canvas con 100/500/1000 elementos, imágenes grandes, rotación, memoria, jerarquía y accesibilidad.
 6. Añadir herramientas creativas (conectores, swatches, retículas, marcos, escritura) solo después de estabilidad.
 7. Configurar firma privada y TestFlight; no usar la alpha para almacenar información irremplazable.

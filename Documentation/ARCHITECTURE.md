@@ -25,10 +25,10 @@ V1 guarda texto y campos frecuentes explícitos en lugar de un blob JSON opaco; 
 - UITextView con TextKit 2, sin scroll interno, medición por sizeThatFits; el ScrollView exterior es el único desplazamiento. No se reasigna attributedText mientras el editor es first responder; las composiciones IME quedan en UIKit.
 - Selección expresada en UTF-16; se conserva el ID y rango; no se fuerza la apertura del teclado al regresar.
 - Al abrir lienzo/archivo, se captura el offset del editor y se presenta una vista fullScreenCover, manteniendo el editor montado. Al cerrar se aplica ScrollPosition.scrollTo(y:). Se guarda el offset al salir y al ir a segundo plano.
-- Las flechas intercambian vecinos y vuelven a asignar índices espaciados en una sola operación. Para una nota individual la complejidad O(n) es aceptable; evitar optimización innecesaria. Se conserva la identidad SwiftUI por UUID. Hay deshacer del último reordenamiento; no es un historial global.
+- Las flechas intercambian vecinos y vuelven a asignar índices espaciados en una sola operación. Para una nota individual la complejidad O(n) es aceptable; evitar optimización innecesaria. Se conserva la identidad SwiftUI por UUID. El arrastre y las flechas comparten el mismo comando. Se conservan 60 acciones inversas por sesión, con agrupación de escritura por bloque durante 650 ms y separación de cambios de formato. Se preservan los UUID y vínculos en las eliminaciones reversibles.
 - Cambios de texto tienen debounce de 400 ms y guardado explícito al salir; operaciones estructurales guardan enseguida. No se silencia un error de guardado. La carga inicial fallida no reinicia ni borra el store.
 
-Restauración exacta requiere validación real con notas largas, teclado, rotación y tamaños dinámicos. Un futuro anclaje por ID + delta dentro de bloque mejorará resiliencia si cambia la distribución de texto.
+Restauración exacta requiere validación real con notas largas, teclado, rotación y tamaños dinámicos. UserDefaults almacena el UUID de bloque y la distancia a su borde superior por nota. Al cambiar el diseño se usa esa ancla, con el desplazamiento absoluto como respaldo.
 
 ## Lienzo
 

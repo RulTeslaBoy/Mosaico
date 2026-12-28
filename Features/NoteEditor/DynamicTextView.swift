@@ -6,7 +6,7 @@ struct DynamicTextView: UIViewRepresentable {
     var text: String
     var richText: Data?
     var selection: NSRange?
-    var onChange: (String, Data?) -> Void
+    var onChange: (String, Data?, Bool) -> Void
     var onSelection: (NSRange) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -28,9 +28,19 @@ struct DynamicTextView: UIViewRepresentable {
         context.coordinator.view = view
         let tools = UIToolbar()
         tools.sizeToFit()
+        tools.tintColor = Design.signal
+        func item(_ name: String, _ symbol: String, _ action: Selector) -> UIBarButtonItem {
+            let button = UIBarButtonItem(image: UIImage(systemName: symbol), style: .plain,
+                                         target: context.coordinator, action: action)
+            button.accessibilityLabel = name
+            return button
+        }
         tools.items = [
-            UIBarButtonItem(title: "Negrita", style: .plain, target: context.coordinator, action: #selector(Coordinator.bold)),
-            UIBarButtonItem(title: "Cursiva", style: .plain, target: context.coordinator, action: #selector(Coordinator.italic)),
+            item("Negrita", "bold", #selector(Coordinator.bold)),
+            item("Cursiva", "italic", #selector(Coordinator.italic)),
+            item("Subrayado", "underline", #selector(Coordinator.underline)),
+            item("Tachado", "strikethrough", #selector(Coordinator.strike)),
+            item("Encabezado", "textformat.size", #selector(Coordinator.heading)),
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
             UIBarButtonItem(title: "Listo", style: .prominent, target: context.coordinator, action: #selector(Coordinator.done))
         ]
@@ -76,39 +86,69 @@ struct DynamicTextView: UIViewRepresentable {
             publish(textView)
         }
         func textViewDidEndEditing(_ textView: UITextView) {
-            if textView.markedTextRange == nil { publish(textView) }
+            if textView.markedTextRange == nil && textView.text != parent.text { publish(textView) }
         }
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard textView.isFirstResponder else { return }
             parent.onSelection(textView.selectedRange)
         }
-        private func publish(_ view: UITextView) {
+        private func publish(_ view: UITextView, formatting: Bool = false) {
             let value = view.attributedText ?? NSAttributedString(string: "")
             let data = try? value.data(from: NSRange(location: 0, length: value.length),
                                       documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
             lastRichText = data
-            parent.onChange(value.string, data)
+            parent.onChange(value.string, data, formatting)
             parent.onSelection(view.selectedRange)
         }
         @objc func bold() { toggle(.traitBold) }
         @objc func italic() { toggle(.traitItalic) }
+        @objc func underline() { line(.underlineStyle) }
+        @objc func strike() { line(.strikethroughStyle) }
         @objc func done() { view?.resignFirstResponder() }
+
+        private var current: [NSAttributedString.Key: Any] {
+            guard let view else { return [:] }
+            let selection = view.selectedRange
+            return selection.length == 0 ? view.typingAttributes :
+                view.textStorage.attributes(at: selection.location, effectiveRange: nil)
+        }
+        private var currentFont: UIFont {
+            current[.font] as? UIFont ?? .preferredFont(forTextStyle: .body)
+        }
+        private func line(_ key: NSAttributedString.Key) {
+            let enabled = (current[key] as? NSNumber)?.intValue ?? 0
+            apply(key) { _ in enabled == 0 ? NSUnderlineStyle.single.rawValue : 0 }
+        }
+        @objc func heading() {
+            let size = UIFont.preferredFont(forTextStyle: .title2).pointSize
+            let target = currentFont.pointSize >= size ? UIFont.preferredFont(forTextStyle: .body).pointSize : size
+            apply(.font) { font in font.withSize(target) }
+        }
         private func toggle(_ trait: UIFontDescriptor.SymbolicTraits) {
+            let removing = currentFont.fontDescriptor.symbolicTraits.contains(trait)
+            apply(.font) { font in
+                var traits = font.fontDescriptor.symbolicTraits
+                if removing { traits.remove(trait) } else { traits.insert(trait) }
+                guard let descriptor = font.fontDescriptor.withSymbolicTraits(traits) else { return font }
+                return UIFont(descriptor: descriptor, size: font.pointSize)
+            }
+        }
+        private func apply(_ key: NSAttributedString.Key, value: (UIFont) -> Any) {
             guard let view, view.markedTextRange == nil else { return }
             let range = view.selectedRange
-            let font = (view.typingAttributes[.font] as? UIFont) ?? .preferredFont(forTextStyle: .body)
-            var traits = font.fontDescriptor.symbolicTraits
-            if traits.contains(trait) { traits.remove(trait) } else { traits.insert(trait) }
-            guard let descriptor = font.fontDescriptor.withSymbolicTraits(traits) else { return }
-            let updatedFont = UIFont(descriptor: descriptor, size: font.pointSize)
             if range.length == 0 {
-                view.typingAttributes[.font] = updatedFont
-            } else {
-                let copy = NSMutableAttributedString(attributedString: view.attributedText)
-                copy.addAttribute(.font, value: updatedFont, range: range)
-                view.attributedText = copy; view.selectedRange = range
-                publish(view)
+                view.typingAttributes[key] = value(currentFont)
+                return
             }
+            let original = NSAttributedString(attributedString: view.textStorage)
+            view.textStorage.beginEditing()
+            original.enumerateAttribute(.font, in: range) { font, run, _ in
+                view.textStorage.addAttribute(key, value: value(font as? UIFont ?? .preferredFont(forTextStyle: .body)), range: run)
+            }
+            view.textStorage.endEditing()
+            view.selectedRange = range
+            view.invalidateIntrinsicContentSize()
+            publish(view, formatting: true)
         }
     }
 }
