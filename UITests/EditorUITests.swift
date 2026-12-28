@@ -96,6 +96,32 @@ final class EditorUITests: XCTestCase {
         }
     }
 
+    @MainActor func testSelectProjectItems() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        for mode in ["Light", "Dark"] {
+            app.launchEnvironment = ["MOSAICO_UI_TEST": "1", "MOSAICO_FIXTURE": "1", "MOSAICO_APPEARANCE": mode]
+            app.launch()
+            let project = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS %@", "Estudio", "movimiento")).firstMatch
+            let editorial = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Editorial")).firstMatch
+            XCTAssertTrue(editorial.waitForExistence(timeout: 8))
+            editorial.swipeLeft()
+            project.doubleTap()
+            app.buttons["Seleccionar"].tap()
+            let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Paleta")).firstMatch
+            first.tap()
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Estudio de movimiento")).firstMatch.tap()
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Proyecto-" + mode
+            shot.lifetime = .keepAlways
+            add(shot)
+            app.buttons["Eliminar (2)"].tap()
+            app.alerts.buttons["Eliminar"].tap()
+            XCTAssertTrue(first.waitForNonExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
     @MainActor func testProjectBlocksAndChecklist() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -113,12 +139,15 @@ final class EditorUITests: XCTestCase {
         field.typeText("Revisar")
         app.buttons["Lista de tareas"].firstMatch.tap()
         XCTAssertEqual(field.value as? String, "☐ Revisar")
+        field.typeText("\n")
+        XCTAssertEqual(field.value as? String, "☐ Revisar\n☐ ")
+        field.typeText("Publicar")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Tareas"
         shot.lifetime = .keepAlways
         add(shot)
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.35)).tap()
-        XCTAssertEqual(field.value as? String, "☑ Revisar")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.22)).tap()
+        XCTAssertEqual(field.value as? String, "☑ Revisar\n☐ Publicar")
     }
 
     @MainActor func testPinchCancelsObjectMovement() {
@@ -159,9 +188,10 @@ final class EditorUITests: XCTestCase {
         field.tap()
         field.typeText("Mosaico")
         field.doubleTap()
-        let points = app.buttons["Tamaño en puntos"].firstMatch
+        let points = app.buttons["Más formatos"].firstMatch
         XCTAssertTrue(points.waitForExistence(timeout: 6))
         points.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tamaño en puntos")).firstMatch.tap()
         let number = app.alerts.textFields.firstMatch
         XCTAssertTrue(number.waitForExistence(timeout: 5))
         number.tap()
