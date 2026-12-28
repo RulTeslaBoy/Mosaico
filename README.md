@@ -1,6 +1,6 @@
 # Mosaico · iOS 26
 
-Repositorio maestro **0.2.0-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
+Repositorio maestro **0.3.0-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
 
 ## Editor 0.2.0
 
@@ -61,3 +61,7 @@ Backup/exportación completa todavía pendiente. No uses esta alpha como único 
 ### Lienzo y visor
 
 Al organizar bloques, las herramientas mantienen un área de 44 puntos sin círculos. La miniatura y el título del lienzo comparten un solo borde. En el lienzo, usa + y − para ajustar el zoom o toca el porcentaje para volver al origen. En el visor GIF, elige un fotograma con la tira, las flechas o el deslizador y pulsa **Extraer PNG** para compartirlo.
+
+### Transformaciones del lienzo (0.3.1)
+
+Toca un objeto para mostrar cuatro tiradores de esquina y un control de giro superior. Las imágenes conservan su proporción y el texto permite ajustar ancho y alto. El tirador mantiene fija la esquina opuesta incluso al girar. El giro se aproxima a intervalos de 15 grados cuando está cerca de ellos. Con selección múltiple activa, toca objetos para añadirlos o quitarlos y arrastra cualquiera de los seleccionados para mover el conjunto. El menú permite seleccionar todo y activar o desactivar las guías de bordes y centros. Los tiradores se muestran cuando el objeto tiene al menos 68 puntos de lado en pantalla; acércate para manipular objetos pequeños.

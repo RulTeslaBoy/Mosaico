@@ -87,6 +87,40 @@ final class EditorUITests: XCTestCase {
             tap("Acercar")
             tap("Alejar")
             capture("Lienzo-" + mode)
+            let image = app.descendants(matching: .any)["canvas.item.Órbita.gif"].firstMatch
+            XCTAssertTrue(image.waitForExistence(timeout: 5))
+            image.tap()
+            let pose = app.staticTexts["canvas.pose"]
+            XCTAssertTrue(pose.waitForExistence(timeout: 5))
+            let initial = pose.label
+            let handle = app.descendants(matching: .any)["resize.bottomRight"].firstMatch
+            XCTAssertTrue(handle.waitForExistence(timeout: 5))
+            capture("Tiradores-" + mode)
+            let origin = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5,dy: 0.5))
+            origin.press(forDuration: 0.10, thenDragTo: origin.withOffset(CGVector(dx: 25,dy: 25)))
+            XCTAssertNotEqual(pose.label, initial)
+            let rotation = app.descendants(matching: .any)["rotate.handle"].firstMatch
+            XCTAssertTrue(rotation.waitForExistence(timeout: 5))
+            let before = pose.label
+            let knob = rotation.coordinate(withNormalizedOffset: CGVector(dx: 0.5,dy: 0.5))
+            knob.press(forDuration: 0.10, thenDragTo: knob.withOffset(CGVector(dx: 48,dy: 12)))
+            XCTAssertNotEqual(pose.label, before)
+            capture("Rotacion-" + mode)
+            tap("Selección múltiple")
+            tap("Opciones del lienzo")
+            tap("Seleccionar todo")
+            XCTAssertTrue(pose.waitForNonExistence(timeout: 5))
+            capture("Seleccion-" + mode)
+            let start = image.coordinate(withNormalizedOffset: CGVector(dx: 0.5,dy: 0.5))
+            let oldFrame = image.frame
+            let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "canvas.item.Órbita  /")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            let oldCard = card.frame
+            start.press(forDuration: 0.10, thenDragTo: start.withOffset(CGVector(dx: 46,dy: 40)))
+            XCTAssertNotEqual(image.frame, oldFrame)
+            XCTAssertNotEqual(card.frame, oldCard)
+            XCTAssertEqual(image.frame.midX - oldFrame.midX, card.frame.midX - oldCard.midX, accuracy: 2)
+            XCTAssertEqual(image.frame.midY - oldFrame.midY, card.frame.midY - oldCard.midY, accuracy: 2)
             tap("Cerrar")
             tap("linkedAsset")
             tap("Fotograma siguiente")
