@@ -68,3 +68,9 @@ La [validación final de 0.3.2](https://github.com/RulTeslaBoy/Mosaico/actions/r
 ## 0.3.3
 
 CanvasArrangementTests comprueba grupos rígidos, rotación, separación, escala de datos, referencias de archivos y deshacer/rehacer. EditorUITests comprueba la alineación por centros y el número de imágenes al duplicar y deshacer en ambos modos. Verificar también manualmente en iPhone la respuesta de gestos con originales grandes.
+
+[0.3.3 en Actions](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52361624982) superó 22 pruebas unitarias, 3 de interfaz y Release sin firma. El PR #5 está integrado.
+
+## 0.4.0
+
+ProjectSearchTests cubre palabras en varios campos, fechas inclusivas y modos de arrastre. EditorUITests recorre proyectos, filtros, tarjetas y el selector de modo en ambas apariencias. Consultar Actions para el resultado del commit vigente. Los archivos de ejemplo solo se cargan en pruebas de interfaz con almacenamiento en memoria.

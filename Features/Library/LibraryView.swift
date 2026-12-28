@@ -13,54 +13,149 @@ struct LibraryView: View {
     @State private var error: String?
     @State private var route = NavigationPath()
 
-    private var filteredNotes: [Note] {
-        notes.filter { note in
-            (folder == nil || note.folderID == folder) &&
-            (search.isEmpty || note.title.localizedStandardContains(search) ||
-             note.blocks.contains { $0.text.localizedStandardContains(search) })
+    @State private var filters = ProjectSearch()
+    @State private var showOptions = false
+    @FocusState private var typing: Bool
+
+    private struct Entry: Identifiable {
+        let id: UUID
+        let title: String
+        let date: Date
+        let destination: Destination
+        let board: Board?
+    }
+
+    private var results: [Entry] {
+        let words = search.split(whereSeparator: \.isWhitespace).map(String.init)
+        var files: [Entry] = []
+        if filters.scope != .boards {
+            for note in notes where (folder == nil || note.folderID == folder) && filters.includes(note.updatedAt) {
+                if filters.matches(words, title: note.title, body: note.blocks.map(\.text)) {
+                    files.append(Entry(id: note.id, title: note.title, date: note.updatedAt, destination: .note(note.id), board: nil))
+                }
+            }
         }
+        if filters.scope != .notes {
+            for board in boards where (folder == nil || board.folderID == folder) && filters.includes(board.updatedAt) {
+                if filters.matches(words, title: board.title, body: board.elements.compactMap {
+                    $0.kindRaw == ElementKind.text.rawValue ? $0.text : nil
+                }) {
+                    files.append(Entry(id: board.id, title: board.title, date: board.updatedAt, destination: .board(board.id), board: board))
+                }
+            }
+        }
+        return files.sorted { $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date > $1.date }
     }
-    private var filteredBoards: [Board] {
-        boards.filter { (folder == nil || $0.folderID == folder) &&
-            (search.isEmpty || $0.title.localizedStandardContains(search)) }
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+            TextField("Buscar por palabras", text: $search)
+                .focused($typing).submitLabel(.search).autocorrectionDisabled()
+                .accessibilityIdentifier("library.search")
+            if !search.isEmpty {
+                Button { search = "" } label: { ToolGlyph(symbol: "xmark") }.accessibilityLabel("Borrar búsqueda")
+            }
+            Button { typing = false; showOptions = true } label: {
+                ToolGlyph(symbol: "slider.horizontal.3")
+                    .foregroundStyle(filters.active ? Design.paper : Design.accent)
+                    .background(filters.active ? Design.accent : Design.paper)
+            }.accessibilityLabel("Búsqueda avanzada")
+        }.padding(.leading, 12).overlay { Rectangle().strokeBorder(Design.rule).allowsHitTesting(false) }
     }
-    var body: some View {
-        NavigationStack(path: $route) {
-            List {
-                if !folders.isEmpty {
-                    Section("Carpetas") {
-                        Picker("Ver", selection: $folder) {
-                            Text("Todas").tag(UUID?.none)
-                            ForEach(folders) { Text($0.name).tag(Optional($0.id)) }
+
+    private var projects: some View {
+        let counts = Dictionary(grouping: notes.compactMap(\.folderID) + boards.compactMap(\.folderID), by: { $0 })
+        return VStack(spacing: 12) {
+            ArchiveMark(number: folders.count, title: "Proyectos")
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    Button { folder = nil } label: {
+                        ProjectCard(title: "Todos", number: 0, count: notes.count + boards.count, active: folder == nil)
+                    }
+                    ForEach(Array(folders.enumerated()), id: \.element.id) { index, project in
+                        Button { folder = project.id } label: {
+                            ProjectCard(title: project.name, number: index + 1, count: counts[project.id]?.count ?? 0,
+                                        active: folder == project.id)
                         }
                     }
+                    Button { newFolder = true } label: {
+                        Label("Nuevo proyecto", systemImage: "plus").font(.subheadline.bold())
+                            .foregroundStyle(Design.accent).frame(minHeight: 100).padding(.horizontal, 12)
+                    }
+                }.padding(1).buttonStyle(.plain)
+            }.scrollIndicators(.hidden)
+        }
+    }
+
+    private func move(_ file: Entry, to target: UUID?) {
+        if let board = file.board { board.folderID = target }
+        else { notes.first { $0.id == file.id }?.folderID = target }
+        save()
+    }
+
+    private func row(_ file: Entry) -> some View {
+        Button { route.append(file.destination) } label: {
+            HStack(spacing: 14) {
+                Group {
+                    if let board = file.board { CanvasPreview(board: board) }
+                    else { Image(systemName: "text.alignleft").font(.title2).foregroundStyle(Design.accent) }
+                }.frame(width: 64, height: 56).clipped().overlay { Rectangle().strokeBorder(Design.rule) }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(file.title.isEmpty ? "Sin título" : file.title).font(.headline).lineLimit(2)
+                    HStack {
+                        Text(file.board == nil ? "NOTA" : "LIENZO").foregroundStyle(Design.accent)
+                        Text(file.date, format: .dateTime.day().month(.abbreviated).year()).foregroundStyle(.secondary)
+                    }.font(.system(.caption, design: .monospaced))
                 }
-                Section {
-                    ForEach(Array(filteredNotes.enumerated()), id: \.element.id) { index, note in
-                        Button { route.append(Destination.note(note.id)) } label: {
-                            FileRow(index: index, title: note.title, date: note.updatedAt)
-                        }.buttonStyle(.plain).listRowSeparator(.hidden).listRowInsets(EdgeInsets())
-                    }
-                    if filteredNotes.isEmpty { Text("Sin notas").foregroundStyle(.secondary) }
-                } header: { ArchiveMark(number: 1, title: "Notas").textCase(nil) }
-                Section {
-                    ForEach(Array(filteredBoards.enumerated()), id: \.element.id) { index, board in
-                        Button { route.append(Destination.board(board.id)) } label: {
-                            FileRow(index: index, title: board.title, date: board.updatedAt)
-                        }.buttonStyle(.plain).listRowSeparator(.hidden).listRowInsets(EdgeInsets())
-                    }
-                    if filteredBoards.isEmpty { Text("Sin lienzos").foregroundStyle(.secondary) }
-                } header: { ArchiveMark(number: 2, title: "Lienzos").textCase(nil) }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right").font(.subheadline)
+            }.padding(.vertical, 13).contentShape(Rectangle())
+        }.buttonStyle(.plain).overlay(alignment: .bottom) { Divider() }
+            .contextMenu {
+                Menu("Mover a proyecto", systemImage: "folder") {
+                    Button("Sin proyecto") { move(file, to: nil) }
+                    ForEach(folders) { project in Button(project.name) { move(file, to: project.id) } }
+                }
             }
-            .listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Design.paper)
+    }
+
+    var body: some View {
+        NavigationStack(path: $route) {
+            let files = results
+            ScrollView {
+                VStack(spacing: 24) {
+                    searchBar
+                    if filters.active {
+                        Button("Quitar filtros", systemImage: "xmark") { filters = ProjectSearch() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    projects
+                    LazyVStack(spacing: 0) {
+                        ArchiveMark(number: files.count, title: search.isEmpty && !filters.active ? "Recientes" : "Resultados")
+                            .padding(.bottom, 6)
+                        ForEach(files) { file in row(file) }
+                        if files.isEmpty {
+                            if filters.active || !search.isEmpty {
+                                ContentUnavailableView("Sin coincidencias", systemImage: "magnifyingglass",
+                                    description: Text("Prueba otras palabras o cambia los filtros."))
+                                Button("Limpiar búsqueda") { search = ""; filters = ProjectSearch() }
+                            } else {
+                                ContentUnavailableView("Empieza un proyecto", systemImage: "square.and.pencil",
+                                    description: Text("Pulsa + para crear una nota o un lienzo."))
+                            }
+                        }
+                    }
+                }.padding(.horizontal, 18).padding(.vertical, 12)
+            }.scrollDismissesKeyboard(.interactively).background(Design.paper)
             .navigationTitle("Mosaico")
-            .searchable(text: $search, prompt: "Buscar notas y lienzos")
+            .sheet(isPresented: $showOptions) { SearchOptions(filters: $filters) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Nueva nota", systemImage: "doc.badge.plus") { createNote() }
                         Button("Nuevo lienzo", systemImage: "square.dashed") { createBoard() }
-                        Button("Nueva carpeta", systemImage: "folder.badge.plus") { newFolder = true }
+                        Button("Nuevo proyecto", systemImage: "folder.badge.plus") { newFolder = true }
                     } label: { Image(systemName: "plus.circle.fill").font(.title2) }
                     .accessibilityLabel("Crear")
                 }
@@ -75,11 +170,11 @@ struct LibraryView: View {
                     else { ContentUnavailableView("Lienzo no encontrado", systemImage: "square.dashed") }
                 }
             }
-            .alert("Nueva carpeta", isPresented: $newFolder) {
+            .alert("Nuevo proyecto", isPresented: $newFolder) {
                 TextField("Nombre", text: $folderName)
                 Button("Crear") {
                     let name = folderName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !name.isEmpty { context.insert(Folder(name: name)); save() }
+                    if !name.isEmpty { let project = Folder(name: name); context.insert(project); folder = project.id; save() }
                     folderName = ""
                 }
                 Button("Cancelar", role: .cancel) { folderName = "" }
@@ -100,39 +195,5 @@ struct LibraryView: View {
     private func createBoard() {
         let board = Board(folderID: folder); context.insert(board)
         save(); route.append(Destination.board(board.id))
-    }
-}
-
-private struct FileRow: View {
-    let index: Int
-    let title: String
-    let date: Date
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(String(format: "%03d", index + 1))
-                .font(.system(.caption, design: .monospaced, weight: .bold))
-                .foregroundStyle(Design.paper)
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(Design.ink, in: TabShape())
-            Text(title.isEmpty ? "Sin título" : title).font(.headline).lineLimit(2)
-            Spacer(minLength: 0)
-            Text(date, format: .dateTime.day().month(.twoDigits))
-                .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 13).padding(.horizontal, 10)
-        .background(Design.paper).overlay(alignment: .bottom) { Divider() }
-        .contentShape(Rectangle())
-    }
-}
-
-private struct TabShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0,y: rect.height))
-        path.addLine(to: CGPoint(x: 7,y: 0))
-        path.addLine(to: CGPoint(x: rect.width-7,y: 0))
-        path.addLine(to: CGPoint(x: rect.width,y: rect.height))
-        path.closeSubpath()
-        return path
     }
 }

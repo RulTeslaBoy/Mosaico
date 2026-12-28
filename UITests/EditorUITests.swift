@@ -63,6 +63,39 @@ final class EditorUITests: XCTestCase {
         }
     }
 
+    @MainActor func testSearchProjects() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        for mode in ["Light", "Dark"] {
+            app.launchEnvironment = ["MOSAICO_UI_TEST": "1", "MOSAICO_FIXTURE": "1", "MOSAICO_APPEARANCE": mode]
+            app.launchArguments = ["-AppleLanguages", "(es)", "-AppleLocale", "es_MX"]
+            app.launch()
+            let advanced = app.buttons["Búsqueda avanzada"]
+            XCTAssertTrue(advanced.waitForExistence(timeout: 8))
+            let editorial = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Editorial")).firstMatch
+            if !editorial.isHittable { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Todos")).firstMatch.swipeLeft() }
+            editorial.tap()
+            let layout = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Retícula")).firstMatch
+            XCTAssertTrue(layout.waitForExistence(timeout: 5))
+            advanced.tap()
+            app.buttons["Últimos 7 días"].tap()
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Busqueda-" + mode
+            shot.lifetime = .keepAlways
+            add(shot)
+            app.buttons["Listo"].firstMatch.tap()
+            XCTAssertTrue(layout.waitForNonExistence(timeout: 5))
+            app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Todos")).firstMatch.tap()
+            let search = app.textFields["library.search"]
+            search.tap()
+            search.typeText("orbita doce")
+            let board = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Estudio de movimiento")).firstMatch
+            XCTAssertTrue(board.waitForExistence(timeout: 5))
+            XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Paleta")).count, 0)
+            app.terminate()
+        }
+    }
+
     @MainActor func testCanvasAndGIF() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -80,10 +113,17 @@ final class EditorUITests: XCTestCase {
         for mode in ["Light", "Dark"] {
             app.launchEnvironment = ["MOSAICO_UI_TEST": "1", "MOSAICO_FIXTURE": "1", "MOSAICO_APPEARANCE": mode]
             app.launch()
+            XCTAssertTrue(app.buttons["Búsqueda avanzada"].waitForExistence(timeout: 8))
+            capture("Inicio-" + mode)
             let note = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Movimiento")).firstMatch
             XCTAssertTrue(note.waitForExistence(timeout: 8))
             note.tap()
             tap("linkedBoard")
+            tap("Magnético")
+            XCTAssertTrue(app.buttons["Libre"].waitForExistence(timeout: 5))
+            capture("Libre-" + mode)
+            tap("Libre")
+            XCTAssertTrue(app.buttons["Magnético"].waitForExistence(timeout: 5))
             tap("Acercar")
             tap("Alejar")
             capture("Lienzo-" + mode)
