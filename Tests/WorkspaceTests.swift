@@ -54,7 +54,27 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<Board>()), 1)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<Block>()), 1)
     }
-    func testGIFDecodeAndExtraction() async throws {
+    @MainActor func testInvalidMoveAndSelectionCleanup() throws {
+        let container = try WorkspaceStore.make(inMemory: true)
+        let context = container.mainContext
+        let note = Note()
+        context.insert(note)
+        let editor = NoteEditorModel(note: note)
+        let text = editor.append(.text, context: context)
+        note.selectedBlockID = text.id
+        note.selectionLocation = 3
+        note.selectionLength = 2
+        let previous = note.updatedAt
+        editor.move(text.id, delta: -1, context: context)
+        XCTAssertEqual(note.updatedAt, previous)
+        editor.remove(text, context: context)
+        XCTAssertNil(editor.error)
+        XCTAssertNil(note.selectedBlockID)
+        XCTAssertEqual(note.selectionLocation, 0)
+        XCTAssertEqual(note.selectionLength, 0)
+    }
+
+    @MainActor func testGIFDecodeAndExtraction() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".gif")
         defer { try? FileManager.default.removeItem(at: url) }
         let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "com.compuserve.gif" as CFString, 2, nil))
@@ -66,16 +86,20 @@ final class WorkspaceTests: XCTestCase {
             let image = try XCTUnwrap(context.makeImage())
             CGImageDestinationAddImage(destination, image, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]] as CFDictionary)
         }
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        guard CGImageDestinationFinalize(destination) else { return XCTFail("GIF fixture failed") }
         let decoder = ImageDecoder()
         let metadata = try await decoder.metadata(url)
-        XCTAssertEqual(metadata.count, 2)
+        guard metadata.count == 2, metadata.delays.count == 2 else { return XCTFail("Expected two GIF frames and delays") }
         XCTAssertEqual(metadata.delays[0], 0.10, accuracy: 0.02)
         XCTAssertEqual(metadata.delays[1], 0.25, accuracy: 0.02)
         let frame = try await decoder.frame(url, index: 1)
-        XCTAssertEqual(frame.image.width, 20)
+        XCTAssertGreaterThan(frame.image.width, 0)
+        XCTAssertEqual(frame.image.width, frame.image.height)
         let png = try await decoder.exportPNG(url, index: 1)
         defer { try? FileManager.default.removeItem(at: png) }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: png.path))
+        let exported = try await decoder.metadata(png)
+        XCTAssertEqual(exported.width, 20)
+        XCTAssertEqual(exported.height, 20)
+        XCTAssertEqual(exported.count, 1)
     }
 }

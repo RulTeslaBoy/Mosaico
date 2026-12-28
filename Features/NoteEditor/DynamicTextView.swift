@@ -32,7 +32,7 @@ struct DynamicTextView: UIViewRepresentable {
             UIBarButtonItem(title: "Negrita", style: .plain, target: context.coordinator, action: #selector(Coordinator.bold)),
             UIBarButtonItem(title: "Cursiva", style: .plain, target: context.coordinator, action: #selector(Coordinator.italic)),
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-            UIBarButtonItem(title: "Listo", style: .done, target: context.coordinator, action: #selector(Coordinator.done))
+            UIBarButtonItem(title: "Listo", style: .prominent, target: context.coordinator, action: #selector(Coordinator.done))
         ]
         view.inputAccessoryView = tools
         return view
@@ -62,8 +62,8 @@ struct DynamicTextView: UIViewRepresentable {
         return NSAttributedString(string: text, attributes: [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label])
     }
     private func clamp(_ range: NSRange, length: Int) -> NSRange {
-        let start = min(max(range.location, 0), length)
-        return NSRange(location: start, length: min(max(range.length, 0), length - start))
+        ReadingPosition(offset: 0, blockID: nil, selectionLocation: range.location,
+                        selectionLength: range.length).clampedSelection(utf16Length: length)
     }
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
         var parent: DynamicTextView

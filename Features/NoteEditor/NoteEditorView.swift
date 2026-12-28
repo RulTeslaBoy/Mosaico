@@ -33,7 +33,8 @@ struct NoteEditorView: View {
                 TextField("Sin título", text: $note.title, axis: .vertical)
                     .font(.largeTitle.bold())
                     .onChange(of: note.title) { _, _ in model.changed(context) }
-                ForEach(Array(model.blocks.enumerated()), id: \.element.id) { index, block in
+                let ordered = model.blocks
+                ForEach(Array(ordered.enumerated()), id: \.element.id) { index, block in
                     HStack(alignment: .top, spacing: 8) {
                         blockView(block).frame(maxWidth: .infinity, alignment: .leading)
                         if organizing {
@@ -41,7 +42,7 @@ struct NoteEditorView: View {
                                 Button { move(block, -1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
                                     .disabled(index == 0).accessibilityLabel("Subir bloque")
                                 Button { move(block, 1) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
-                                    .disabled(index == model.blocks.count - 1).accessibilityLabel("Bajar bloque")
+                                    .disabled(index == ordered.count - 1).accessibilityLabel("Bajar bloque")
                                 Button(role: .destructive) { pendingDelete = block } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
                                     .accessibilityLabel("Eliminar bloque")
                             }.buttonStyle(.borderless)
@@ -53,7 +54,7 @@ struct NoteEditorView: View {
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: Double.self) { geometry in
-            max(0, geometry.contentOffset.y + geometry.contentInsets.top)
+            Double(max(0, geometry.contentOffset.y + geometry.contentInsets.top))
         } action: { _, new in offset = new }
         .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
@@ -191,8 +192,9 @@ struct NoteEditorView: View {
     private func restoreOrder() {
         guard let ids = previousOrder, Set(ids) == Set(model.blocks.map(\.id)) else { previousOrder = nil; return }
         withAnimation(Design.motion(reduced: reduceMotion)) {
+            let current = model.blocks
             for (id, order) in zip(ids, BlockOrder.normalized(ids.count)) {
-                model.blocks.first(where: { $0.id == id })?.sortOrder = order
+                current.first(where: { $0.id == id })?.sortOrder = order
             }
         }
         previousOrder = nil; model.persist(context)

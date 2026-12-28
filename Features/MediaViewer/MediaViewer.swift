@@ -51,13 +51,16 @@ struct AssetThumbnail: View {
     init(url: URL) { self.url = url }
     func load() async {
         do {
-            metadata = try await ImageDecoder.shared.metadata(url)
+            let details = try await ImageDecoder.shared.metadata(url)
+            try Task.checkCancellation()
+            metadata = details
             seek(0)
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
     func seek(_ desired: Int) {
-        pause()
+        cancelPlayback()
         guard let metadata else { return }
+        error = nil
         index = min(max(0, desired), metadata.count - 1)
         exportURL = nil
         generation &+= 1
@@ -75,6 +78,7 @@ struct AssetThumbnail: View {
     }
     func play() {
         guard let metadata, metadata.count > 1, !playing else { return }
+        error = nil
         request?.cancel(); generation &+= 1; playing = true; exportURL = nil
         playback = Task { [weak self] in
             guard let self else { return }
@@ -97,15 +101,32 @@ struct AssetThumbnail: View {
             }
         }
     }
-    func pause() { playing = false; playback?.cancel(); playback = nil }
-    func stop() { pause(); request?.cancel(); generation &+= 1 }
+    private func cancelPlayback() {
+        playing = false
+        playback?.cancel()
+        playback = nil
+    }
+    func pause() {
+        guard playing else { return }
+        cancelPlayback()
+        // Play cancels the initial seek. A fast pause must still display a frame.
+        if bitmap == nil { seek(index) }
+    }
+    func stop() { cancelPlayback(); request?.cancel(); generation &+= 1 }
     func exportFrame() async {
         pause()
+        let token = generation
         let chosen = index
         do {
             let file = try await ImageDecoder.shared.exportPNG(url, index: chosen)
-            if chosen == index { exportURL = file }
-        } catch { self.error = error.localizedDescription }
+            guard !Task.isCancelled, generation == token else {
+                try? FileManager.default.removeItem(at: file)
+                return
+            }
+            exportURL = file
+        } catch {
+            if !Task.isCancelled && generation == token { self.error = error.localizedDescription }
+        }
     }
 }
 
