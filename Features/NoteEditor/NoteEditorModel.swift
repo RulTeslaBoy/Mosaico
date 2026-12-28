@@ -21,6 +21,7 @@ import Observation
     func move(_ id: UUID, delta: Int, context: ModelContext) {
         let current = blocks
         guard let index = current.firstIndex(where: { $0.id == id }) else { return }
+        guard (delta == -1 || delta == 1), current.indices.contains(index + delta) else { return }
         let reordered = BlockOrder.moving(current, from: index, by: delta)
         // Assign deterministic order in a single save; IDs and payloads remain unchanged.
         for (block, order) in zip(reordered, BlockOrder.normalized(reordered.count)) { block.sortOrder = order }
@@ -28,7 +29,13 @@ import Observation
     }
     func remove(_ block: Block, context: ModelContext) {
         // The destination and original asset are intentionally retained.
-        context.delete(block); persist(context)
+        if note.selectedBlockID == block.id {
+            note.selectedBlockID = nil
+            note.selectionLocation = 0
+            note.selectionLength = 0
+        }
+        context.delete(block)
+        persist(context)
     }
     func changed(_ context: ModelContext) {
         note.updatedAt = Date()

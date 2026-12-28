@@ -15,28 +15,35 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          mkdir -p Artifacts
+          set -o pipefail
+          python3 scripts/test_ci.py
+          python3 scripts/select_xcode.py | tee Artifacts/xcode-selection.log >> "$GITHUB_ENV"
       - name: Verify Xcode
         run: |
-          xcodebuild -version
-          xcodebuild -showsdks
-          xcodebuild -version | grep -E '^Xcode 26\.'
+          set -o pipefail
+          { xcodebuild -version; xcrun swiftc --version; xcodebuild -showsdks; } 2>&1 | tee Artifacts/toolchain.log
+          xcodebuild -version | grep -E '^Xcode 26(\.|$)'
       - name: Generate project
         run: |
-          brew install xcodegen
+          set -o pipefail
+          command -v xcodegen || brew install xcodegen
           xcodegen version
-          xcodegen generate
+          xcodegen generate 2>&1 | tee Artifacts/generation.log
       - name: Select iOS 26 simulator
         id: simulator
         run: |
+          xcrun simctl list devices available > Artifacts/devices.log
           python3 scripts/select_simulator.py >> "$GITHUB_OUTPUT"
       - name: Build and test
         run: |
           set -o pipefail
-          mkdir -p Artifacts
           xcodebuild -project Mosaico.xcodeproj -scheme Mosaico -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}" \
             -derivedDataPath DerivedData -resultBundlePath Artifacts/Tests.xcresult \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test 2>&1 | tee Artifacts/test.log
+            -parallel-testing-enabled NO test 2>&1 | tee Artifacts/test.log
       - name: Compile device target (unsigned)
         run: |
           set -o pipefail

@@ -4,6 +4,10 @@ Repositorio maestro **0.1.0-alpha** para una aplicación privada de notas por bl
 
 **Estado:** código fuente inicial implementado, no compilado ni ejecutado en Xcode en el entorno de entrega (Linux). La primera ejecución de CI es una puerta de validación, no una instalación en iPhone.
 
+## Revisión 0.1.0
+
+Rama de revisión `fix/stabilize-0.1.0` basada en el commit inicial de GitHub `2827414`. Los resultados y límites se registran en [Validación](Documentation/VALIDATION.md). Ejecuta `python3 scripts/test_ci.py` para comprobar los selectores sin Xcode.
+
 ## Inicio desde Windows
 
 1. Descomprime el ZIP. La carpeta raíz contiene `project.yml`, `.github/` y el código.

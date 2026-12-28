@@ -8,7 +8,7 @@ enum Design {
     static func motion(reduced: Bool) -> Animation? {
         reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86)
     }
-    static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    @MainActor static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
 }
 
 struct Surface: ViewModifier {

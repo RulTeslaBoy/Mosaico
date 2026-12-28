@@ -15,6 +15,10 @@
 | UX | UI en español, semántica sistema, modo claro/oscuro, Reduce Motion y algunas etiquetas accesibles | diseño final, icono App Store, VoiceOver completo, mediciones de rendimiento |
 | CI | XcodeGen, workflow macOS 26, pruebas unitarias/UI y build de dispositivo sin firma | primera ejecución real; configuración firma/TestFlight y pruebas manuales |
 
+## Revisión local de estabilización
+
+Se mantiene el esquema V1. Se ajustaron el aislamiento de la respuesta háptica, la selección de texto al borrar bloques, los movimientos fuera de rango y la cancelación del visor. Se reforzaron las pruebas Swift y la selección de Xcode. Pasaron cuatro pruebas Python con datos simulados. La aprobación de la fase sigue pendiente de Xcode y XCTest.
+
 ## Roadmap de puertas de calidad
 
 1. Hacer que CI compile; resolver advertencias Swift 6 y ejecutar pruebas. No introducir funcionalidades adicionales hasta pasar.

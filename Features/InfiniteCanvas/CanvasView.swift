@@ -182,7 +182,7 @@ private struct CanvasItemView: View {
         .onTapGesture(count: 2, perform: onOpen)
         .onTapGesture(perform: onSelect)
         .accessibilityLabel(asset?.originalName ?? item.text)
-        .accessibilityAction(named: Text("Abrir"), onOpen)
+        .accessibilityAction(named: Text("Abrir")) { onOpen() }
     }
 }
 
