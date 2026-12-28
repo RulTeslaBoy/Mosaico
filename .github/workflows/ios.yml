@@ -63,27 +63,3 @@ jobs:
           path: Artifacts/
           if-no-files-found: warn
           retention-days: 14
-  tag-reviewed-020:
-    # One-time release operation requested for the already verified, merged 0.2.0.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/mosaico-0.3.0' && github.base_ref == 'main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 6de230ede83e134c053859ff85516e540642a8ce
-          fetch-depth: 0
-      - name: Push verified tag without overwriting
-        run: |
-          set -euo pipefail
-          target=6de230ede83e134c053859ff85516e540642a8ce
-          test "$(git rev-parse HEAD)" = "$target"
-          existing=$(git ls-remote --tags origin refs/tags/v0.2.0 | cut -f1)
-          if [ -n "$existing" ]; then
-            test "$existing" = "$target"
-          else
-            git tag v0.2.0 "$target"
-            git push origin refs/tags/v0.2.0
-          fi
-          test "$(git ls-remote --tags origin refs/tags/v0.2.0 | cut -f1)" = "$target"

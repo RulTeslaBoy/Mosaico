@@ -1,5 +1,9 @@
 # Validación
 
+## 0.3.1 — transformaciones del lienzo
+
+[Actions 52327449814](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52327449814) verificó el commit 222a8e6: 15 pruebas unitarias, 3 de interfaz y compilación Release sin firma. Las pruebas UI realizan arrastre de tirador, giro, selección múltiple y movimiento con comprobación del desplazamiento común en claro y oscuro. Se inspeccionaron las capturas de los tres estados. Las pruebas puras cubren esquina fija bajo rotación, proporción, límites, cajas rotadas, ajuste a bordes/centros según zoom y selección. Las guías durante el gesto y la interacción con dos dedos necesitan validación adicional en iPhone físico. El PR #2 ya estaba integrado; la etiqueta v0.2.0 apunta al commit 6de230e. La tarea temporal de etiquetado se retiró del workflow después de verificar el ref remoto.\n
+
 ## 0.2.0
 
 [02e6dd4](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52211465655) pasó 10 pruebas unitarias y 2 de interfaz, además de Release sin firma. Las dos capturas originales salieron claras. La prueba posterior fuerza el aspecto solo en Debug, usa datos temporales y comprueba el modo efectivo mediante accesibilidad.
