@@ -1,4 +1,4 @@
-# Estado de funcionalidades — 0.3.2-alpha
+# Estado de funcionalidades — 0.3.3-alpha
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
@@ -8,7 +8,7 @@ El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](
 | Editor | bloques texto, imagen, documento, enlace a lienzo; altura dinámica; RTF con negrita, cursiva, subrayado, tachado y tamaño de encabezado | listas, tablas, formato avanzado, hipervínculos inline, PhotosPicker, IME/Dynamic Type en iPhone |
 | Orden | flechas arriba/abajo, arrastre por asa, animación e historial de 60 operaciones por sesión | historial global, inserción intermedia |
 | Lienzo vinculado | crear o elegir lienzo existente, miniatura esquemática, cierre y ancla por ID y distancia local | precisión de scroll y selección en pruebas reales, enlaces desde lienzo a notas/lienzos |
-| Lienzo | pan, pinza, texto, imagen, movimiento, resize por menú, orden al frente, zoom persistente, culling | rotación interactiva, guías, conectores, dibujo, multiselección, exportación |
+| Lienzo | cámara, selección, tiradores, giro, capas, grupos, conexiones, historial, guías, alineación, distribución y duplicación | dibujo, exportación y mediciones en dispositivo |
 | Multimedia | importación Archivos, miniaturas, metadatos, Quick Look, video, zoom básico | validación formatos JPG PNG HEIC TIFF WebP SVG AVIF PDF MP4/MOV; SVG mediante Quick Look si disponible; no codecs añadidos |
 | GIF | conteo, slider, avance/retroceso, duración por frame, reproducción, velocidad, tira de miniaturas pausada, extracción PNG | onion skin, compositing disposal y transparencia, rendimiento/timing |
 | Datos | esquema V1, guardado local, SHA-256, vínculos no propietarios | backup/restauración portable, limpieza controlada de huérfanos y migración real V2 |
@@ -37,6 +37,10 @@ El borde de los bloques con vista previa pertenece a la fila. La pinza toma como
 
 Transformaciones calculadas en coordenadas de mundo y previsualizadas mediante GestureState. Se guarda SwiftData al terminar el gesto, con los campos existentes de centro, tamaño y rotación. Selección múltiple temporal, movimiento conjunto y guías de alineación de cajas delimitadoras (bordes y centros, tolerancia de siete puntos de pantalla). Se conserva la proporción de imagen y la esquina opuesta; rotación suave con ajuste de ángulo cercano. La selección conjunta todavía no transforma las dimensiones ni la rotación del conjunto. Agrupación persistente, capas, conectores e historial del lienzo corresponden a 0.3.2. Se añadieron pruebas puras y una prueba UI de tiradores, giro y selección.
 
-## Fase 0.3.2 en revisión
+## Fase 0.3.2 integrada
 
 Implementados panel de capas, grupos planos, escala y giro conjuntos, conexiones rectas, historial de objetos por sesión y encuadre limitado a 15–600 %. El historial excluye cámara y título. Agrupar una selección que incluye grupos sustituye esos grupos por uno solo. Los conectores se dibujan detrás de los objetos y se ocultan si los extremos se superponen en el trayecto. Sin migración del esquema V1. Pendientes de validación en dispositivo físico los gestos, accesibilidad y consumo de memoria en lienzos grandes. Consultar el resultado de Actions del PR para la validación automatizada.
+
+## Fase 0.3.3 en revisión
+
+Alineación y distribución por límites rotados y duplicación de selecciones. Las pruebas de geometría cubren 100, 500 y 1000 objetos sintéticos. No miden memoria, latencia ni fluidez de la interfaz en iPhone. Consultar el commit vigente en Actions para conocer los resultados.

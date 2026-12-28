@@ -62,3 +62,9 @@ Faltan mediciones de rendimiento en dispositivo físico.
 ## 0.3.2 · Primera verificación
 
 [Actions 52356554518](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52356554518) del commit 94e17b6, Xcode 26.6 y Swift 6.3.3. Pasaron 18 pruebas unitarias y 3 de interfaz. Release de dispositivo sin firma compiló con advertencia sobre orientaciones. En las capturas se detectó un salto en la etiqueta de selección y solapamiento de la tarjeta de prueba con la flecha. Se ajustaron la distribución de controles y la posición del ejemplo de Debug. El resultado de este ajuste se registra por separado en el PR #4. Sin verificación en dispositivo físico.
+
+La [validación final de 0.3.2](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52357947601) aprobó las 21 pruebas y Release sin firma. El PR #4 se integró en main.
+
+## 0.3.3
+
+CanvasArrangementTests comprueba grupos rígidos, rotación, separación, escala de datos, referencias de archivos y deshacer/rehacer. EditorUITests comprueba la alineación por centros y el número de imágenes al duplicar y deshacer en ambos modos. Verificar también manualmente en iPhone la respuesta de gestos con originales grandes.

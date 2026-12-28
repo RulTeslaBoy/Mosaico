@@ -146,10 +146,13 @@ extension CanvasModel {
         }
         discard(Set(replaced.map(\.id)), context: context)
         if reverse { members.reverse() }
+        insertRelation(kind, members: members, context: context)
+        save(context)
+    }
+    func insertRelation(_ kind: CanvasRelation.Kind, members: [UUID], context: ModelContext) {
         let item = BoardElement(kind: .text, text: members.map(\.uuidString).joined(separator: ","), x: 0, y: 0, zIndex: 0)
         item.kindRaw = kind.rawValue
         context.insert(item)
         item.board = board
-        save(context)
     }
 }
