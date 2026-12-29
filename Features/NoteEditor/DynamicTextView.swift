@@ -35,15 +35,12 @@ struct DynamicTextView: UIViewRepresentable {
             button.accessibilityLabel = name
             return button
         }
-        let points = UIBarButtonItem(title: "17 pt", style: .plain, target: context.coordinator, action: #selector(Coordinator.fontSize))
-        points.accessibilityLabel = "Tamaño en puntos"
-        context.coordinator.points = points
-        let format = UIBarButtonItem(image: UIImage(systemName: "textformat"), menu: UIMenu(children: [
-            UIAction(title: "Subrayado", image: UIImage(systemName: "underline")) { [weak c = context.coordinator] _ in c?.underline() },
-            UIAction(title: "Tachado", image: UIImage(systemName: "strikethrough")) { [weak c = context.coordinator] _ in c?.strike() },
-            UIAction(title: "Encabezado", image: UIImage(systemName: "textformat.size")) { [weak c = context.coordinator] _ in c?.heading() }
-        ]))
+        let format = UIBarButtonItem(image: UIImage(systemName: "textformat"), menu: UIMenu(children: []))
         format.accessibilityLabel = "Más formatos"
+        context.coordinator.format = format
+        context.coordinator.updatePoints()
+        let done = item("Listo", "checkmark", #selector(Coordinator.done))
+        done.style = .prominent
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.checkTap(_:)))
         tap.cancelsTouchesInView = false
         tap.delegate = context.coordinator
@@ -51,10 +48,10 @@ struct DynamicTextView: UIViewRepresentable {
         tools.items = [
             item("Negrita", "bold", #selector(Coordinator.bold)),
             item("Cursiva", "italic", #selector(Coordinator.italic)),
-            format, points,
+            format,
             item("Lista de tareas", "checklist", #selector(Coordinator.checklist)),
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-            UIBarButtonItem(title: "Listo", style: .prominent, target: context.coordinator, action: #selector(Coordinator.done))
+            done
         ]
         view.inputAccessoryView = tools
         return view
@@ -88,14 +85,34 @@ struct DynamicTextView: UIViewRepresentable {
                         selectionLength: range.length).clampedSelection(utf16Length: length)
     }
     @MainActor final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
-        weak var points: UIBarButtonItem?
+        weak var format: UIBarButtonItem?
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
         func textViewDidBeginEditing(_ textView: UITextView) { updatePoints() }
-        private func updatePoints() {
+        func updatePoints() {
             let label = "\(Int(currentFont.pointSize.rounded())) pt"
-            points?.title = label
-            points?.accessibilityValue = label
+            guard let format, format.accessibilityValue != label else { return }
+            format.accessibilityValue = label
+            format.menu = UIMenu(children: [
+                UIAction(title: "Tamaño en puntos · " + label, image: UIImage(systemName: "textformat.size")) { [weak self] _ in self?.fontSize() },
+                UIAction(title: "Subrayado", image: UIImage(systemName: "underline")) { [weak self] _ in self?.underline() },
+                UIAction(title: "Tachado", image: UIImage(systemName: "strikethrough")) { [weak self] _ in self?.strike() },
+                UIAction(title: "Encabezado", image: UIImage(systemName: "textformat")) { [weak self] _ in self?.heading() }
+            ])
         }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            guard text == "\n", textView.markedTextRange == nil,
+                  let edit = TextTools.nextTask(textView.textStorage.string as NSString, range) else { return true }
+            let attributes = textView.typingAttributes
+            textView.textStorage.replaceCharacters(in: edit.range,
+                with: NSAttributedString(string: edit.value, attributes: attributes))
+            textView.selectedRange = NSRange(location: edit.range.location + edit.value.utf16.count, length: 0)
+            textView.typingAttributes = attributes
+            textView.invalidateIntrinsicContentSize()
+            publish(textView, formatting: true)
+            return false
+        }
+
         @objc func fontSize() {
             guard let view, view.markedTextRange == nil, let controller = view.window?.rootViewController else { return }
             var presenter = controller
@@ -245,6 +262,18 @@ struct DynamicTextView: UIViewRepresentable {
 }
 
 enum TextTools {
+    static func nextTask(_ text: NSString, _ range: NSRange) -> (range: NSRange, value: String)? {
+        guard range.length == 0, range.location <= text.length else { return nil }
+        let line = text.lineRange(for: range)
+        guard mark(text, at: line.location) != nil, range.location >= line.location + 2 else { return nil }
+        let contents = text.substring(with: line).dropFirst(2)
+        if contents.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let length = 2 + contents.prefix(while: { !$0.isNewline }).utf16.count
+            return (NSRange(location: line.location, length: length), "")
+        }
+        return (range, "\n☐ ")
+    }
+
     static func size(_ points: Int) -> CGFloat { CGFloat(min(48, max(1, points))) }
     static func mark(_ text: NSString, at start: Int) -> String? {
         guard start >= 0, start + 2 <= text.length else { return nil }

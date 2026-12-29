@@ -1,6 +1,6 @@
 # Mosaico · iOS 26
 
-Repositorio maestro **0.4.1-alpha** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
+Repositorio maestro **1.0.0 en revisión** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
 
 ## Editor 0.2.0
 
@@ -90,3 +90,13 @@ En el lienzo, toca **Magnético** para pasar a **Libre** y viceversa. El primero
 - En el teclado del bloque de texto, pulsa el valor en puntos (1–48) o el icono de tareas. La lista se aplica a las líneas seleccionadas. Toca una casilla para cambiar su estado y vuelve a usar el icono para quitar las casillas.
 - Usa Fotos, GIF y videos desde Añadir bloque o desde el menú de importación del lienzo. También puedes arrastrar archivos compatibles al lienzo. El botón de película abre el visor del recurso seleccionado. Los GIF permiten análisis por fotograma y los videos se reproducen con AVKit.
 - El candado inferior inmoviliza la selección. Si la selección incluye objetos bloqueados, púlsalo para desbloquearlos. Al tocar con dos dedos se cancela el desplazamiento del objeto. Las imágenes conservan la proporción original y la transparencia.
+
+## Icono de Mosaico
+
+El catálogo App/Assets.xcassets incluye AppIcon. El [original editable](Documentation/Design/Mosaico_Estrella.svg) queda fuera del paquete de la app. Para actualizarlo, exporta un PNG RGB opaco de 1024 × 1024 px con el mismo nombre y regenera el proyecto con `xcodegen generate`.
+
+## 1.0.0 · Proyectos y tareas
+
+Abre el proyecto con doble toque. En sus cuatro secciones, usa Seleccionar para eliminar varios elementos. Seleccionar una nota incluye todos sus bloques. Desde el menú de pulsación larga puedes borrar solo la carpeta o también su contenido. La eliminación es permanente. Los originales importados y los lienzos enlazados desde otras notas fuera del proyecto se conservan.
+
+En el teclado, Aa contiene el tamaño y formatos adicionales. Retorno crea una tarea sin marcar dentro de una lista. Retorno en una tarea vacía permite continuar como texto normal. La palomita cierra el teclado.
