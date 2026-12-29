@@ -43,6 +43,9 @@ def launch():
 
 try:
     adb("install", "-r", "app-debug.apk")
+    adb("shell","settings","put","global","animator_duration_scale","1")
+    video=subprocess.Popen(["adb","shell","screenrecord","--size","540x1200","--time-limit","9","/sdcard/motion.mp4"])
+    time.sleep(.7)
     launch()
     find("Crear")
     find("Nueva nota")
@@ -50,6 +53,8 @@ try:
     adb("shell", "input", "text", "MosaicoTest")
     find("MosaicoTest", False)
     screen("note")
+    if video.wait(timeout=16)==0:
+        adb("pull","/sdcard/motion.mp4",out/"motion.mp4")
     adb("shell", "input", "keyevent", "BACK")
     find("Listo")
     find("Volver")

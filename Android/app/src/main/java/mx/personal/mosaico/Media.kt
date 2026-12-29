@@ -159,12 +159,13 @@ private fun preview(file:File,mime:String,limit:Int):Bitmap?=runCatching {
                 }
                 }
                 BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val panelHeight=maxHeight*.63f
                     if(maxWidth>620.dp && gif) Row {
                         Box(Modifier.weight(1f)){display()}
                         Column(Modifier.width(330.dp).padding(start=12.dp).verticalScroll(rememberScrollState())){controls()}
                     } else Column {
                         Box(Modifier.weight(1f)){display()}
-                        Column(Modifier.heightIn(max=maxHeight*.63f).verticalScroll(rememberScrollState())){controls()}
+                        Column(Modifier.heightIn(max=panelHeight).verticalScroll(rememberScrollState())){controls()}
                     }
                 }
             }

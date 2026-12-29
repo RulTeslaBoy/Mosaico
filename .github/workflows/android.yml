@@ -34,7 +34,6 @@ jobs:
       - run: gradle lintDebug assembleRelease --console=plain
   smoke:
     needs: android
-    if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 16
     steps:
