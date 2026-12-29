@@ -20,7 +20,7 @@ import UniformTypeIdentifiers
     }
     func add(kind: ElementKind, context: ModelContext, asset: Asset? = nil, position: CGPoint? = nil, dimensions: CGSize? = nil) -> BoardElement {
         let next = (board.objects.map(\.zIndex).max() ?? 0) + 1
-        let item = BoardElement(kind: kind, text: kind == .text ? "Nueva tarjeta" : "",
+        let item = BoardElement(kind: kind, text: kind == .text ? tr("Nueva tarjeta") : "",
                                 x: camera.center.x, y: camera.center.y, zIndex: next)
         if let position { item.x = position.x; item.y = position.y }
         if let dimensions {
@@ -179,7 +179,7 @@ struct CanvasView: View {
                     .frame(width: 10, height: 10)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Redimensionar " + corner.label)
+                    .accessibilityLabel(tr("Redimensionar ") + corner.label)
                     .accessibilityIdentifier("resize." + corner.rawValue)
                     .gesture(handleGesture(item, corner, camera, size))
                     .position(camera.screen(corner.point(in: pose), viewport: size))
@@ -189,7 +189,7 @@ struct CanvasView: View {
                 .frame(width: 24, height: 24).background(Design.paper)
                 .overlay { Rectangle().strokeBorder(Design.accent) }
                 .frame(width: 44, height: 44).contentShape(Rectangle())
-                .accessibilityLabel("Girar objeto").accessibilityIdentifier("rotate.handle")
+                .accessibilityLabel(tr("Girar objeto")).accessibilityIdentifier("rotate.handle")
                 .gesture(handleGesture(item, nil, camera, size))
                 .position(rotation)
         }
@@ -218,9 +218,9 @@ struct CanvasView: View {
                 Text("\(Int(pose.size.width.rounded())) × \(Int(pose.size.height.rounded()))  /  \(Int(pose.degrees.rounded()))°")
                     .accessibilityIdentifier("canvas.pose")
             } else if selected.count > 1 {
-                Text("Escalar o girar conjunto")
+                Text(tr("Escalar o girar conjunto"))
             } else {
-                Text(multiple ? "Toca para añadir o quitar" : "Toca para transformar")
+                Text(multiple ? tr("Toca para añadir o quitar") : tr("Toca para transformar"))
             }
         }.font(.system(.caption, design: .monospaced)).foregroundStyle(Design.ink)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -232,7 +232,7 @@ struct CanvasView: View {
             if let asset { media = MediaRoute(asset: asset) }
         } label: { ToolGlyph(symbol: "film.stack") }
             .disabled(asset == nil)
-            .accessibilityLabel("Analizar fotogramas")
+            .accessibilityLabel(tr("Analizar fotogramas"))
     }
     private var lockButton: some View {
         Button {
@@ -244,7 +244,7 @@ struct CanvasView: View {
                 .frame(width: 30, height: 30).background(.white, in: Circle())
                 .overlay { Circle().strokeBorder(Color.black.opacity(0.25)) }
                 .frame(width: 44, height: 44).contentShape(Rectangle())
-        }.accessibilityLabel(locked ? "Desbloquear selección" : "Bloquear selección")
+        }.accessibilityLabel(locked ? tr("Desbloquear selección") : tr("Bloquear selección"))
     }
     private func addMedia(_ file: ImportedFile, at point: CGPoint, index: Int) async throws {
         let url = try AssetStorage.url(for: file.path)
@@ -266,7 +266,7 @@ struct CanvasView: View {
     }
 
     private var duplicateButton: some View {
-        Button("Duplicar", systemImage: "plus.square.on.square") {
+        Button(tr("Duplicar"), systemImage: "plus.square.on.square") {
             selected = model.duplicate(selected, context: context)
             Design.tick()
         }
@@ -275,18 +275,18 @@ struct CanvasView: View {
     private var arrangementMenu: some View {
         let layout = CanvasArrangement(poses: poses.filter { selected.contains($0.key) },
                                        groups: board.relations.filter { $0.kind == .group }.map(\.members))
-        return Menu("Alinear y distribuir", systemImage: "align.horizontal.left") {
-            Section("Horizontal") {
-                arrangeButton("Izquierda", layout, .horizontal, .start)
-                arrangeButton("Centro horizontal", layout, .horizontal, .center)
-                arrangeButton("Derecha", layout, .horizontal, .end)
-                arrangeButton("Distribuir horizontalmente", layout, .horizontal, .spacing)
+        return Menu(tr("Alinear y distribuir"), systemImage: "align.horizontal.left") {
+            Section(tr("Horizontal")) {
+                arrangeButton(tr("Izquierda"), layout, .horizontal, .start)
+                arrangeButton(tr("Centro horizontal"), layout, .horizontal, .center)
+                arrangeButton(tr("Derecha"), layout, .horizontal, .end)
+                arrangeButton(tr("Distribuir horizontalmente"), layout, .horizontal, .spacing)
             }
-            Section("Vertical") {
-                arrangeButton("Arriba", layout, .vertical, .start)
-                arrangeButton("Centro vertical", layout, .vertical, .center)
-                arrangeButton("Abajo", layout, .vertical, .end)
-                arrangeButton("Distribuir verticalmente", layout, .vertical, .spacing)
+            Section(tr("Vertical")) {
+                arrangeButton(tr("Arriba"), layout, .vertical, .start)
+                arrangeButton(tr("Centro vertical"), layout, .vertical, .center)
+                arrangeButton(tr("Abajo"), layout, .vertical, .end)
+                arrangeButton(tr("Distribuir verticalmente"), layout, .vertical, .spacing)
             }
         }.disabled(layout.count < 2 || locked)
     }
@@ -304,26 +304,26 @@ struct CanvasView: View {
         Menu {
             duplicateButton
             arrangementMenu
-            Button("Agrupar", systemImage: "square.stack") {
+            Button(tr("Agrupar"), systemImage: "square.stack") {
                 model.link(.group, ids: selected, context: context)
                 multiple = false
             }.disabled(selected.first.map { board.unit($0) == selected } ?? false)
-            Button("Desagrupar", systemImage: "square.split.2x1") {
+            Button(tr("Desagrupar"), systemImage: "square.split.2x1") {
                 model.ungroup(selected, context: context)
                 selected.removeAll()
             }.disabled(!board.relations.contains { $0.kind == .group && !selected.isDisjoint(with: $0.members) })
             if selected.count == 2 {
-                Button("Conectar", systemImage: "minus") { model.link(.line, ids: selected, context: context) }
-                Button("Flecha", systemImage: "arrow.right") { model.link(.arrow, ids: selected, context: context) }
-                Button("Flecha inversa", systemImage: "arrow.left") {
+                Button(tr("Conectar"), systemImage: "minus") { model.link(.line, ids: selected, context: context) }
+                Button(tr("Flecha"), systemImage: "arrow.right") { model.link(.arrow, ids: selected, context: context) }
+                Button(tr("Flecha inversa"), systemImage: "arrow.left") {
                     model.link(.arrow, ids: selected, reverse: true, context: context)
                 }
             }
-            Button("Eliminar selección", systemImage: "trash", role: .destructive) {
+            Button(tr("Eliminar selección"), systemImage: "trash", role: .destructive) {
                 model.remove(selected, context: context)
                 selected.removeAll()
             }
-        } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de selección")
+        } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel(tr("Opciones de selección"))
     }
 
     @ViewBuilder private func tools(_ size: CGSize) -> some View {
@@ -331,14 +331,14 @@ struct CanvasView: View {
             selected.removeAll()
             model.step(redo: false, context: context)
         } label: { ToolGlyph(symbol: "arrow.uturn.backward") }
-            .accessibilityLabel("Deshacer en lienzo").disabled(!model.history.canUndo)
+            .accessibilityLabel(tr("Deshacer en lienzo")).disabled(!model.history.canUndo)
         Button {
             selected.removeAll()
             model.step(redo: true, context: context)
         } label: { ToolGlyph(symbol: "arrow.uturn.forward") }
-            .accessibilityLabel("Rehacer en lienzo").disabled(!model.history.canRedo)
+            .accessibilityLabel(tr("Rehacer en lienzo")).disabled(!model.history.canRedo)
         Button { layers = true } label: { ToolGlyph(symbol: "square.3.layers.3d") }
-            .accessibilityLabel("Capas")
+            .accessibilityLabel(tr("Capas"))
         Button {
             let bounds = poses.values.reduce(CGRect.null) { $0.union($1.bounds) }
             let viewport = CGSize(width: size.width, height: max(1, size.height - barHeight))
@@ -346,7 +346,7 @@ struct CanvasView: View {
             if !bounds.isNull { fit.center.y += barHeight / (2 * fit.scale) }
             withAnimation(Design.motion(reduced: reduceMotion)) { model.camera = fit }
             model.save(context)
-        } label: { ToolGlyph(symbol: "viewfinder") }.accessibilityLabel("Encuadrar todo")
+        } label: { ToolGlyph(symbol: "viewfinder") }.accessibilityLabel(tr("Encuadrar todo"))
     }
 
     private func drawing(_ camera: CanvasCamera, _ size: CGSize, _ objects: [BoardElement]) -> some View {
@@ -393,16 +393,16 @@ struct CanvasView: View {
     @ViewBuilder private var objectMenu: some View {
         if let item = single {
             Menu {
-                Button("Abrir", systemImage: "arrow.up.right") {
+                Button(tr("Abrir"), systemImage: "arrow.up.right") {
                     if item.kindRaw == ElementKind.text.rawValue { editing = item }
                     else if let asset = AssetRepository.find(item.assetID, context: context) { media = MediaRoute(asset: asset) }
                 }
                 duplicateButton
-                Button("Agrandar", systemImage: "plus.magnifyingglass") { scaleItem(item, 1.2) }.disabled(locked)
-                Button("Reducir", systemImage: "minus.magnifyingglass") { scaleItem(item, 1/1.2) }.disabled(locked)
-                Button("Traer al frente", systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.objects.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
-                Button("Eliminar", systemImage: "trash", role: .destructive) { model.remove([item.id], context: context); selected.removeAll() }
-            } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel("Opciones de objeto")
+                Button(tr("Agrandar"), systemImage: "plus.magnifyingglass") { scaleItem(item, 1.2) }.disabled(locked)
+                Button(tr("Reducir"), systemImage: "minus.magnifyingglass") { scaleItem(item, 1/1.2) }.disabled(locked)
+                Button(tr("Traer al frente"), systemImage: "square.3.layers.3d.top.filled") { item.zIndex = (board.objects.map(\.zIndex).max() ?? 0) + 1; model.save(context) }
+                Button(tr("Eliminar"), systemImage: "trash", role: .destructive) { model.remove([item.id], context: context); selected.removeAll() }
+            } label: { ToolGlyph(symbol: "ellipsis") }.accessibilityLabel(tr("Opciones de objeto"))
         } else if selected.count > 1 {
             selectionMenu
         }
@@ -412,18 +412,18 @@ struct CanvasView: View {
         VStack(spacing: 4) {
             HStack(spacing: 12) {
                 ArchiveMark(number: selected.isEmpty ? count : selected.count,
-                            title: selected.isEmpty ? "Objetos" : "Selección")
+                            title: selected.isEmpty ? tr("Objetos") : tr("Selección"))
                     .accessibilityIdentifier("canvas.selection")
                 Button {
                     snapping.toggle()
                     Design.tick()
                 } label: {
-                    Label(snapping ? "Magnético" : "Libre", systemImage: snapping ? "align.horizontal.left" : "arrow.up.and.down.and.arrow.left.and.right")
+                    Label(snapping ? tr("Magnético") : tr("Libre"), systemImage: snapping ? "align.horizontal.left" : "arrow.up.and.down.and.arrow.left.and.right")
                         .font(.system(.caption, design: .monospaced, weight: .bold))
                         .foregroundStyle(snapping ? Design.accent : Design.ink)
                         .frame(minHeight: 44)
-                }.accessibilityLabel(snapping ? "Magnético" : "Libre")
-                    .accessibilityHint("Alterna el ajuste a los bordes al arrastrar")
+                }.accessibilityLabel(snapping ? tr("Magnético") : tr("Libre"))
+                    .accessibilityHint(tr("Alterna el ajuste a los bordes al arrastrar"))
             }
             HStack(spacing: 0) {
                 readout
@@ -432,17 +432,17 @@ struct CanvasView: View {
             }
             HStack(spacing: 0) {
                 Button { let item = model.add(kind: .text, context: context); selected = [item.id]; editing = item } label: { ToolGlyph(symbol: "textformat") }
-                    .accessibilityLabel("Añadir tarjeta")
+                    .accessibilityLabel(tr("Añadir tarjeta"))
                 Menu {
-                    Button("Fotos, GIF y videos", systemImage: "photo.on.rectangle") { gallery = true }
-                    Button("Archivos", systemImage: "folder") { importing = true }
-                } label: { ToolGlyph(symbol: "photo.badge.plus") }.accessibilityLabel("Importar multimedia").disabled(busy)
+                    Button(tr("Fotos, GIF y videos"), systemImage: "photo.on.rectangle") { gallery = true }
+                    Button(tr("Archivos"), systemImage: "folder") { importing = true }
+                } label: { ToolGlyph(symbol: "photo.badge.plus") }.accessibilityLabel(tr("Importar multimedia")).disabled(busy)
                 inspectorButton
                 Spacer()
                 objectMenu
                 Spacer(minLength: 2)
                 Button { adjustZoom(0.8, size) } label: { ToolGlyph(symbol: "minus") }
-                    .accessibilityLabel("Alejar")
+                    .accessibilityLabel(tr("Alejar"))
                 Button {
                     withAnimation(Design.motion(reduced: reduceMotion)) { model.camera = CanvasCamera() }
                     model.save(context)
@@ -450,9 +450,9 @@ struct CanvasView: View {
                     Text("\(zoom)%")
                         .font(.system(.subheadline, design: .monospaced, weight: .bold))
                         .frame(minWidth: 48, minHeight: 44)
-                }.accessibilityLabel("Restablecer cámara")
+                }.accessibilityLabel(tr("Restablecer cámara"))
                 Button { adjustZoom(1.25, size) } label: { ToolGlyph(symbol: "plus") }
-                    .accessibilityLabel("Acercar")
+                    .accessibilityLabel(tr("Acercar"))
             }.buttonStyle(.borderless)
         }.padding(.horizontal, 16).padding(.top, 10).background(Design.paper)
             .overlay(alignment: .top) { Divider() }
@@ -505,7 +505,7 @@ struct CanvasView: View {
         .navigationTitle(board.title).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if presented {
-                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { model.save(context); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cerrar")) { model.save(context); dismiss() } }
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -515,21 +515,21 @@ struct CanvasView: View {
                 } label: {
                     Image(systemName: multiple ? "checkmark.square.fill" : "checkmark.square")
                         .foregroundStyle(multiple ? Design.accent : Design.ink)
-                }.accessibilityLabel("Selección múltiple").accessibilityAddTraits(multiple ? .isSelected : [])
+                }.accessibilityLabel(tr("Selección múltiple")).accessibilityAddTraits(multiple ? .isSelected : [])
                 Menu {
-                    Button("Renombrar", systemImage: "pencil") { renaming = true }
-                    Button("Seleccionar todo", systemImage: "checkmark.square") {
+                    Button(tr("Renombrar"), systemImage: "pencil") { renaming = true }
+                    Button(tr("Seleccionar todo"), systemImage: "checkmark.square") {
                         multiple = true
                         selected = Set(board.objects.map(\.id))
                     }
-                    Button("Deseleccionar", systemImage: "square") { selected.removeAll() }
+                    Button(tr("Deseleccionar"), systemImage: "square") { selected.removeAll() }
                 } label: { Image(systemName: "ellipsis") }
-                .accessibilityLabel("Opciones del lienzo")
+                .accessibilityLabel(tr("Opciones del lienzo"))
             }
         }
-        .alert("Nombre del lienzo", isPresented: $renaming) {
-            TextField("Título", text: $board.title)
-            Button("Listo") { model.save(context) }
+        .alert(tr("Nombre del lienzo"), isPresented: $renaming) {
+            TextField(tr("Título"), text: $board.title)
+            Button(tr("Listo")) { model.save(context) }
         }
         .sheet(isPresented: $layers) { CanvasLayers(model: model, selected: $selected) }
         .sheet(item: $editing, onDismiss: { model.save(context) }) { item in
@@ -539,7 +539,7 @@ struct CanvasView: View {
         .modifier(GalleryImporter(presented: $gallery, busy: $busy, error: $model.error) { file, index in
             try await addMedia(file, at: model.camera.center, index: index)
         })
-        .overlay { if busy { ProgressView("Importando…").surface() } }
+        .overlay { if busy { ProgressView(tr("Importando…")).surface() } }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.image, .movie]) { result in
             switch result {
             case .success(let url):
@@ -553,8 +553,8 @@ struct CanvasView: View {
             case .failure(let error): model.error = error.localizedDescription
             }
         }
-        .alert("No se pudo guardar", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-            Button("Aceptar") { model.error = nil }
+        .alert(tr("No se pudo guardar"), isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button(tr("Aceptar")) { model.error = nil }
         } message: { Text(model.error ?? "") }
         .onDisappear { model.save(context) }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.save(context) } }
@@ -566,8 +566,8 @@ private struct TextElementEditor: View {
     @Bindable var item: BoardElement
     var body: some View {
         TextEditor(text: $item.text).padding()
-            .navigationTitle("Tarjeta").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }
+            .navigationTitle(tr("Tarjeta")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Listo")) { dismiss() } } }
     }
 }
 
@@ -615,7 +615,7 @@ private struct CanvasItemView<Move: Gesture>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(asset?.originalName ?? item.text)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityAction(named: Text("Abrir")) { onOpen() }
+        .accessibilityAction(named: Text(tr("Abrir"))) { onOpen() }
         .accessibilityIdentifier("canvas.item." + (asset?.originalName ?? item.text))
         .rotationEffect(.degrees(pose.degrees))
         .scaleEffect(camera.scale)

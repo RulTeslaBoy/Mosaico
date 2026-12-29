@@ -70,10 +70,10 @@ enum ResizeCorner: String, CaseIterable {
     var y: CGFloat { self == .topLeft || self == .topRight ? -1 : 1 }
     var label: String {
         switch self {
-        case .topLeft: "superior izquierda"
-        case .topRight: "superior derecha"
-        case .bottomLeft: "inferior izquierda"
-        case .bottomRight: "inferior derecha"
+        case .topLeft: tr("superior izquierda")
+        case .topRight: tr("superior derecha")
+        case .bottomLeft: tr("inferior izquierda")
+        case .bottomRight: tr("inferior derecha")
         }
     }
     func point(in pose: ObjectPose) -> CGPoint {

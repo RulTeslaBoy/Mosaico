@@ -38,14 +38,14 @@ struct CanvasLayers: View {
     @Environment(\.modelContext) private var context
     private func title(_ item: BoardElement) -> String {
         if let asset = AssetRepository.find(item.assetID, context: context) { return asset.originalName }
-        return item.text.split(separator: "\n").first.map(String.init) ?? "Tarjeta"
+        return item.text.split(separator: "\n").first.map(String.init) ?? tr("Tarjeta")
     }
     var body: some View {
         let items = model.board.objects
         let links = model.board.relations.filter { $0.kind != .group }
         NavigationStack {
             List {
-                Section("Del frente al fondo") {
+                Section(tr("Del frente al fondo")) {
                     ForEach(Array(items.reversed())) { item in
                         HStack(spacing: 0) {
                             Button {
@@ -57,14 +57,14 @@ struct CanvasLayers: View {
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }
                             Button { model.shift(item.id, by: 1, context: context) } label: { ToolGlyph(symbol: "arrow.up") }
-                                .accessibilityLabel("Subir capa").disabled(item.id == items.last?.id)
+                                .accessibilityLabel(tr("Subir capa")).disabled(item.id == items.last?.id)
                             Button { model.shift(item.id, by: -1, context: context) } label: { ToolGlyph(symbol: "arrow.down") }
-                                .accessibilityLabel("Bajar capa").disabled(item.id == items.first?.id)
+                                .accessibilityLabel(tr("Bajar capa")).disabled(item.id == items.first?.id)
                         }.buttonStyle(.borderless).listRowBackground(Design.paper)
                     }
                 }
                 if !links.isEmpty {
-                    Section("Conexiones") {
+                    Section(tr("Conexiones")) {
                         ForEach(links) { link in
                             if let a = items.first(where: { $0.id == link.members[0] }),
                                let b = items.first(where: { $0.id == link.members[1] }) {
@@ -74,14 +74,14 @@ struct CanvasLayers: View {
                                     Text(title(b)).lineLimit(1)
                                     Spacer()
                                     Button { model.remove([link.id], context: context) } label: { ToolGlyph(symbol: "trash") }
-                                        .accessibilityLabel("Quitar conexión")
+                                        .accessibilityLabel(tr("Quitar conexión"))
                                 }.listRowBackground(Design.paper)
                             }
                         }
                     }
                 }
-            }.listStyle(.plain).background(Design.paper).navigationTitle("Capas")
-                .toolbar { Button("Listo") { dismiss() } }
+            }.listStyle(.plain).background(Design.paper).navigationTitle(tr("Capas"))
+                .toolbar { Button(tr("Listo")) { dismiss() } }
         }
     }
 }

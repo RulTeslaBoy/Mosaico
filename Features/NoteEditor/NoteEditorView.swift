@@ -36,9 +36,9 @@ struct NoteEditorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ArchiveMark(number: model.blocks.count, title: "Bloques")
+                ArchiveMark(number: model.blocks.count, title: tr("Bloques"))
                     .accessibilityIdentifier(scheme == .dark ? "page.Dark" : "page.Light")
-                TextField("Sin título", text: Binding(get: { note.title }, set: {
+                TextField(tr("Sin título"), text: Binding(get: { note.title }, set: {
                     model.rename($0, context: context)
                 }), axis: .vertical)
                     .font(.largeTitle.bold())
@@ -64,15 +64,15 @@ struct NoteEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button(organizing ? "Listo" : "Organizar") {
+                Button(organizing ? tr("Listo") : tr("Organizar")) {
                     endEditing()
                     withAnimation(Design.motion(reduced: reduceMotion)) { organizing.toggle() }
                 }
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Deshacer", systemImage: "arrow.uturn.backward") { history(redo: false) }
+                Button(tr("Deshacer"), systemImage: "arrow.uturn.backward") { history(redo: false) }
                     .disabled(!model.canUndo)
-                Button("Rehacer", systemImage: "arrow.uturn.forward") { history(redo: true) }
+                Button(tr("Rehacer"), systemImage: "arrow.uturn.forward") { history(redo: true) }
                     .disabled(!model.canRedo)
             }
         }
@@ -100,14 +100,14 @@ struct NoteEditorView: View {
         .sheet(isPresented: $boardPicker) {
             NavigationStack {
                 List {
-                    Button("Crear nuevo lienzo", systemImage: "plus") { createLinkedBoard(); boardPicker = false }
-                    Section("Lienzos existentes") {
+                    Button(tr("Crear nuevo lienzo"), systemImage: "plus") { createLinkedBoard(); boardPicker = false }
+                    Section(tr("Lienzos existentes")) {
                         ForEach(boards) { board in
                             Button(board.title) { model.append(.canvas, context: context, board: board); boardPicker = false }
                         }
                     }
-                }.navigationTitle("Vincular lienzo")
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { boardPicker = false } } }
+                }.navigationTitle(tr("Vincular lienzo"))
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancelar")) { boardPicker = false } } }
             }
         }
         .fullScreenCover(item: $route, onDismiss: restoreReading) { route in
@@ -116,33 +116,33 @@ struct NoteEditorView: View {
                     CanvasView(board: board, presented: true)
                 } else {
                     ContentUnavailableView("Lienzo no disponible", systemImage: "square.dashed")
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { self.route = nil } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cerrar")) { self.route = nil } } }
                 }
             }
         }
         .fullScreenCover(item: $media, onDismiss: restoreReading) { item in
             NavigationStack { MediaViewerView(asset: item.asset) }
         }
-        .alert("No se pudo completar la operación", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-            Button("Aceptar") { model.error = nil }
+        .alert(tr("No se pudo completar la operación"), isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button(tr("Aceptar")) { model.error = nil }
         } message: { Text(model.error ?? "") }
-        .confirmationDialog("¿Eliminar este bloque?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
-            Button("Eliminar", role: .destructive) {
+        .confirmationDialog(tr("¿Eliminar este bloque?"), isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
+            Button(tr("Eliminar"), role: .destructive) {
                 if let block = pendingDelete { withAnimation(Design.motion(reduced: reduceMotion)) { model.remove(block, context: context) } }
                 pendingDelete = nil
             }
-            Button("Cancelar", role: .cancel) { pendingDelete = nil }
-        } message: { Text("Los archivos y lienzos vinculados se conservan.") }
-        .overlay(alignment: .bottom) { if busy { ProgressView("Importando…").surface() } }
+            Button(tr("Cancelar"), role: .cancel) { pendingDelete = nil }
+        } message: { Text(tr("Los archivos y lienzos vinculados se conservan.")) }
+        .overlay(alignment: .bottom) { if busy { ProgressView(tr("Importando…")).surface() } }
     }
     private var addMenu: some View {
         Menu {
-            Button("Texto", systemImage: "text.alignleft") { model.append(.text, context: context) }
-            Button("Fotos, GIF y videos", systemImage: "photo.on.rectangle") { gallery = true }
-            Button("Imagen o documento", systemImage: "paperclip") { importing = true }
-            Button("Lienzo", systemImage: "square.dashed") { boardPicker = true }
+            Button(tr("Texto"), systemImage: "text.alignleft") { model.append(.text, context: context) }
+            Button(tr("Fotos, GIF y videos"), systemImage: "photo.on.rectangle") { gallery = true }
+            Button(tr("Imagen o documento"), systemImage: "paperclip") { importing = true }
+            Button(tr("Lienzo"), systemImage: "square.dashed") { boardPicker = true }
         } label: {
-            Label("Añadir bloque", systemImage: "plus.circle").frame(maxWidth: .infinity).padding(12)
+            Label(tr("Añadir bloque"), systemImage: "plus.circle").frame(maxWidth: .infinity).padding(12)
                 .overlay { RoundedRectangle(cornerRadius: Design.radius).strokeBorder(Design.accent, lineWidth: 1) }
         }.disabled(busy)
     }
@@ -168,7 +168,7 @@ struct NoteEditorView: View {
                             .font(.subheadline).foregroundStyle(.primary)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
                 }.buttonStyle(.plain).accessibilityIdentifier("linkedAsset")
-            } else { Label("Archivo no disponible", systemImage: "exclamationmark.triangle").surface() }
+            } else { Label(tr("Archivo no disponible"), systemImage: "exclamationmark.triangle").surface() }
         case .canvas:
             if let board = boards.first(where: { $0.id == block.targetBoardID }) {
                 Button { captureReading(); route = BoardRoute(id: board.id) } label: {
@@ -178,13 +178,13 @@ struct NoteEditorView: View {
                             Image(systemName: "square.dashed").foregroundStyle(Design.accent)
                             Text(board.title).font(.headline).lineLimit(2)
                             Spacer(minLength: 0)
-                            Text("LIENZO").font(.system(.caption2, design: .monospaced)).tracking(1)
+                            Text(tr("LIENZO")).font(.system(.caption2, design: .monospaced)).tracking(1)
                             Image(systemName: "arrow.up.right").foregroundStyle(Design.accent)
                         }.padding(12)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityIdentifier("linkedBoard")
-            } else { Label("Lienzo no disponible", systemImage: "exclamationmark.triangle").surface() }
-        case nil: Label("Bloque de una versión no compatible", systemImage: "questionmark.square").surface()
+            } else { Label(tr("Lienzo no disponible"), systemImage: "exclamationmark.triangle").surface() }
+        case nil: Label(tr("Bloque de una versión no compatible"), systemImage: "questionmark.square").surface()
         }
     }
     private func row(_ block: Block, index: Int, count: Int) -> some View {
@@ -192,18 +192,18 @@ struct NoteEditorView: View {
             if organizing {
                 HStack(spacing: 0) {
                     ToolGlyph(symbol: "line.3.horizontal").foregroundStyle(Design.accent)
-                        .accessibilityLabel("Arrastrar bloque")
+                        .accessibilityLabel(tr("Arrastrar bloque"))
                         .draggable(note.id.uuidString + "/" + block.id.uuidString) {
-                            ArchiveMark(number: index + 1, title: "Mover").frame(width: 150).surface()
+                            ArchiveMark(number: index + 1, title: tr("Mover")).frame(width: 150).surface()
                         }
                     Text(String(format: "%02d", index+1)).font(.system(.caption, design: .monospaced))
                     Spacer()
                     Button { move(block, -1) } label: { ToolGlyph(symbol: "chevron.up") }
-                        .disabled(index == 0).accessibilityLabel("Subir bloque")
+                        .disabled(index == 0).accessibilityLabel(tr("Subir bloque"))
                     Button { move(block, 1) } label: { ToolGlyph(symbol: "chevron.down") }
-                        .disabled(index == count - 1).accessibilityLabel("Bajar bloque")
+                        .disabled(index == count - 1).accessibilityLabel(tr("Bajar bloque"))
                     Button(role: .destructive) { pendingDelete = block } label: { ToolGlyph(symbol: "trash") }
-                        .accessibilityLabel("Eliminar bloque")
+                        .accessibilityLabel(tr("Eliminar bloque"))
                 }.buttonStyle(.borderless)
                     .transition(reduceMotion ? .identity : .opacity)
             }

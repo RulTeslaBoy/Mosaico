@@ -28,7 +28,7 @@ struct ArchiveMark: View {
                 .font(.system(.subheadline, design: .monospaced, weight: .bold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .foregroundStyle(Design.paper).background(Design.accent)
-            Text(title.uppercased()).tracking(1.4)
+            Text(title.uppercased()).tracking(1.4).layoutPriority(1)
                 .font(.system(.caption, design: .monospaced, weight: .semibold))
                 .foregroundStyle(Design.ink).padding(.horizontal, 10).padding(.bottom, 4)
             Rectangle().fill(Design.ink).frame(height: 1)

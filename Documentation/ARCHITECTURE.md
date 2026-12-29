@@ -56,3 +56,7 @@ BoardElement conserva su esquema. Los registros group.v1, arrow.v1 y line.v1 con
 MediaTransfer recibe representaciones de archivo de Fotos y de arrastrar y soltar. Copia el recurso durante la vigencia de la URL del proveedor mediante AssetStorage. ImageIO considera la orientación y AVFoundation genera la portada de video. El lienzo adapta la caja antigua al contenido sin reescribir su tamaño durante la carga. El área táctil se calcula aplicando la inversa de la cámara y del giro al punto inicial.
 
 Cada registro lock.v1 refiere a un UUID por su campo text. El historial del tablero incluye los candados y la eliminación de un objeto retira su registro. La cancelación de gestos dura hasta el siguiente contacto independiente. Las listas se guardan como prefijos de texto con atributos RTF. Las rutas a bloques resuelven identificadores de nota y bloque, sin alterar los vínculos guardados.
+
+## 1.1.0
+
+ProjectSync toma una instantánea de proyectos por UUID, con entradas ordenadas por UUID y medios referenciados por SHA-256. DriveFolder coordina el manifiesto versionado y copia archivos fuera del actor principal. Los archivos recibidos pasan por AssetStorage y se verifica su hash. Las referencias de medios se traducen a identificadores locales. La comparación usa huellas de la última sincronización por dispositivo y carpeta. El modelo valida la instantánea local antes de aplicar cambios y guarda las huellas después del guardado. La posición de lectura, la cámara, las fechas locales y las preferencias no se sincronizan.

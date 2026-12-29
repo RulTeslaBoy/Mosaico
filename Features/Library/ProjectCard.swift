@@ -18,7 +18,7 @@ struct ProjectCard: View {
                 }.foregroundStyle(active ? Design.paper : Design.accent)
             }
             Text(title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
-            Text(count == 1 ? "1 archivo" : "\(count) archivos").font(.system(.caption, design: .monospaced))
+            Text(quantity(count, "archivo", "archivos")).font(.system(.caption, design: .monospaced))
         }
         .padding(14).padding(.top, 6).frame(width: 155, alignment: .leading)
         .foregroundStyle(active ? Design.paper : Design.ink)

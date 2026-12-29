@@ -149,7 +149,7 @@ struct MediaViewerView: View {
             } else { ContentUnavailableView("Archivo no disponible", systemImage: "doc") }
         }
         .navigationTitle(asset.originalName).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cerrar")) { dismiss() } } }
     }
 }
 
@@ -168,7 +168,7 @@ private struct ImageInspector: View {
     }
     var body: some View {
         GeometryReader { proxy in
-            let compact = vertical == .compact
+            let compact = vertical == .compact || proxy.size.width >= 760
             let layout = compact ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 12))
             layout {
                 artwork.frame(minHeight: compact ? 100 : proxy.size.height * 0.33)
@@ -207,7 +207,7 @@ private struct ImageInspector: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 if meta.count > 1 {
-                    ArchiveMark(number: model.index + 1, title: "de " + String(meta.count))
+                    ArchiveMark(number: model.index + 1, title: tr("de ") + String(meta.count))
                 }
                 Text("\(meta.width) × \(meta.height) px").fixedSize()
             }.font(.system(.caption, design: .monospaced))
@@ -215,7 +215,7 @@ private struct ImageInspector: View {
                 filmstrip(meta)
                 VStack(spacing: 0) {
                     Slider(value: Binding(get: { Double(model.index) }, set: { model.seek(Int($0.rounded())) }),
-                           in: 0...Double(meta.count - 1), step: 1).accessibilityLabel("Fotograma")
+                           in: 0...Double(meta.count - 1), step: 1).accessibilityLabel(tr("Fotograma"))
                     HStack {
                         Text("\(meta.elapsed(at: model.index), specifier: "%.2f") / \(meta.duration, specifier: "%.2f") s")
                         Spacer()
@@ -233,11 +233,11 @@ private struct ImageInspector: View {
                         }.accessibilityAddTraits(model.speed == speed ? .isSelected : [])
                     }
                 }.buttonStyle(.plain).overlay { Rectangle().strokeBorder(Design.rule) }
-                    .accessibilityLabel("Velocidad")
+                    .accessibilityLabel(tr("Velocidad"))
             }
             HStack {
-                Button("Extraer PNG", systemImage: "square.and.arrow.down") { Task { await model.exportFrame() } }
-                if let url = model.exportURL { ShareLink(item: url) { Label("Compartir", systemImage: "square.and.arrow.up") } }
+                Button(tr("Extraer PNG"), systemImage: "square.and.arrow.down") { Task { await model.exportFrame() } }
+                if let url = model.exportURL { ShareLink(item: url) { Label(tr("Compartir"), systemImage: "square.and.arrow.up") } }
             }.frame(minHeight: 44).font(.subheadline.weight(.semibold))
         }
     }
@@ -266,17 +266,17 @@ private struct ImageInspector: View {
 
     private func transport(_ meta: AnimationMetadata) -> some View {
         HStack(spacing: 0) {
-            Button { model.seek(0) } label: { ToolGlyph(symbol: "backward.end.fill") }.accessibilityLabel("Primer fotograma")
+            Button { model.seek(0) } label: { ToolGlyph(symbol: "backward.end.fill") }.accessibilityLabel(tr("Primer fotograma"))
             Spacer()
-            Button { model.seek(model.index - 1) } label: { ToolGlyph(symbol: "chevron.left") }.accessibilityLabel("Fotograma anterior")
+            Button { model.seek(model.index - 1) } label: { ToolGlyph(symbol: "chevron.left") }.accessibilityLabel(tr("Fotograma anterior"))
             Spacer()
             Button { model.playing ? model.pause() : model.play() } label: {
                 ToolGlyph(symbol: model.playing ? "pause.fill" : "play.fill").foregroundStyle(Design.accent)
-            }.accessibilityLabel(model.playing ? "Pausa" : "Reproducir")
+            }.accessibilityLabel(model.playing ? tr("Pausa") : tr("Reproducir"))
             Spacer()
-            Button { model.seek(model.index + 1) } label: { ToolGlyph(symbol: "chevron.right") }.accessibilityLabel("Fotograma siguiente")
+            Button { model.seek(model.index + 1) } label: { ToolGlyph(symbol: "chevron.right") }.accessibilityLabel(tr("Fotograma siguiente"))
             Spacer()
-            Button { model.seek(meta.count - 1) } label: { ToolGlyph(symbol: "forward.end.fill") }.accessibilityLabel("Último fotograma")
+            Button { model.seek(meta.count - 1) } label: { ToolGlyph(symbol: "forward.end.fill") }.accessibilityLabel(tr("Último fotograma"))
         }.buttonStyle(.plain)
     }
 }
@@ -296,7 +296,7 @@ private struct FrameThumbnail: View {
                 .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(selected ? Design.accent : .clear, lineWidth: 2) }
             Text(String(format: "%02d", index + 1)).font(.system(.caption2, design: .monospaced)).foregroundStyle(selected ? Design.accent : Design.ink)
         }
-        .accessibilityLabel("Fotograma \(index + 1)")
+        .accessibilityLabel(tr("Fotograma") + " \(index + 1)")
         .task(id: index) {
             do {
                 let decoded = try await ImageDecoder.shared.frame(url, index: index, maxPixel: 100)

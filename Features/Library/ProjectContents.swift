@@ -64,6 +64,8 @@ struct ProjectContents: View {
     let project: Folder
     let pages: [Note]
     let boards: [Board]
+    let newNote: () -> Void
+    let newBoard: () -> Void
     let open: (ProjectItem) -> Void
     @Environment(\.modelContext) private var context
     @State private var selecting = false
@@ -92,24 +94,24 @@ struct ProjectContents: View {
         let ids = Set(owned.map(\.id))
         for board in owned {
             result.canvases.append(Row(id: .board(board.id), title: board.title,
-                                       subtitle: "\(board.objects.count) objetos", symbol: "square.dashed"))
+                                       subtitle: quantity(board.objects.count, "objeto", "objetos"), symbol: "square.dashed"))
         }
         for note in pages where note.folderID == project.id {
-            let name = note.title.isEmpty ? "Sin título" : note.title
-            result.notes.append(Row(id: .note(note.id), title: name, subtitle: "\(note.blocks.count) bloques", symbol: "doc.text"))
+            let name = note.title.isEmpty ? tr("Sin título") : note.title
+            result.notes.append(Row(id: .note(note.id), title: name, subtitle: quantity(note.blocks.count, "bloque", "bloques"), symbol: "doc.text"))
             for block in note.blocks.sorted(by: { $0.sortOrder < $1.sortOrder }) {
                 let id = ProjectItem.block(note.id, block.id)
                 switch block.kind {
                 case .text:
-                    result.texts.append(Row(id: id, title: block.text.isEmpty ? "Bloque vacío" : String(block.text.prefix(120)),
+                    result.texts.append(Row(id: id, title: block.text.isEmpty ? tr("Bloque vacío") : String(block.text.prefix(120)),
                                             subtitle: name, symbol: "text.alignleft"))
                 case .canvas:
                     if let target = block.targetBoardID, ids.contains(target) { continue }
                     let linked = boards.first { $0.id == block.targetBoardID }
-                    result.canvases.append(Row(id: id, title: linked?.title ?? "Lienzo no disponible",
-                                               subtitle: "Enlace · " + name, symbol: "link", target: linked.map { .board($0.id) }))
+                    result.canvases.append(Row(id: id, title: linked?.title ?? tr("Lienzo no disponible"),
+                                               subtitle: tr("Enlace · ") + name, symbol: "link", target: linked.map { .board($0.id) }))
                 case .image, .document, nil:
-                    let title = AssetRepository.find(block.assetID, context: context)?.originalName ?? "Archivo no disponible"
+                    let title = AssetRepository.find(block.assetID, context: context)?.originalName ?? tr("Archivo no disponible")
                     result.files.append(Row(id: id, title: title, subtitle: name, symbol: block.kind == .image ? "photo" : "doc"))
                 }
             }
@@ -135,7 +137,7 @@ struct ProjectContents: View {
                     }.contentShape(Rectangle()).frame(minHeight: 44)
                 }.buttonStyle(.plain).accessibilityAddTraits(selected.contains(row.id) ? .isSelected : [])
             }
-            if rows.isEmpty { Text("Sin elementos").font(.subheadline).foregroundStyle(.secondary) }
+            if rows.isEmpty { Text(tr("Sin elementos")).font(.subheadline).foregroundStyle(.secondary) }
         } header: {
             ArchiveMark(number: rows.count, title: title).textCase(nil).padding(.vertical, 6)
         }
@@ -143,15 +145,34 @@ struct ProjectContents: View {
 
     var body: some View {
         let groups = sections
-        List {
-            section("Notas", groups.notes)
-            section("Bloques de texto", groups.texts)
-            section("Lienzos", groups.canvases)
-            section("Archivos y fotos", groups.files)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) {
+                List {
+                    section(tr("Notas"), groups.notes)
+                    section(tr("Bloques de texto"), groups.texts)
+                }
+                List {
+                    section(tr("Lienzos"), groups.canvases)
+                    section(tr("Archivos y fotos"), groups.files)
+                }
+            }.frame(minWidth: 740, maxWidth: 1280).padding(.horizontal, 16)
+            List {
+            section(tr("Notas"), groups.notes)
+            section(tr("Bloques de texto"), groups.texts)
+            section(tr("Lienzos"), groups.canvases)
+            section(tr("Archivos y fotos"), groups.files)
+            }
         }.listStyle(.plain).navigationTitle(project.name)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(selecting ? "Cancelar" : "Seleccionar") {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if !selecting {
+                        Menu {
+                            Button(tr("Nueva nota"), systemImage: "doc.badge.plus", action: newNote)
+                            Button(tr("Nuevo lienzo"), systemImage: "square.dashed", action: newBoard)
+                        } label: { Image(systemName: "plus.circle.fill").font(.title2) }
+                        .accessibilityLabel(tr("Crear en proyecto")).accessibilityIdentifier("project.add")
+                    }
+                    Button(selecting ? tr("Cancelar") : tr("Seleccionar")) {
                         selected.removeAll()
                         selecting.toggle()
                     }
@@ -160,25 +181,25 @@ struct ProjectContents: View {
             .safeAreaInset(edge: .bottom) {
                 if selecting {
                     Button(role: .destructive) { confirm = true } label: {
-                        Label("Eliminar (\(selected.count))", systemImage: "trash")
+                        Label(tr("Eliminar") + " (\(selected.count))", systemImage: "trash")
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }.disabled(selected.isEmpty).background(Design.paper)
                 }
             }
-            .alert("¿Eliminar la selección?", isPresented: $confirm) {
-                Button("Eliminar", role: .destructive) {
+            .alert(tr("¿Eliminar la selección?"), isPresented: $confirm) {
+                Button(tr("Eliminar"), role: .destructive) {
                     do {
                         try ProjectRemoval.apply(project, mode: .selected(selected), context: context)
                         selected.removeAll()
                         selecting = false
                     } catch { self.error = error.localizedDescription }
                 }
-                Button("Cancelar", role: .cancel) {}
+                Button(tr("Cancelar"), role: .cancel) {}
             } message: {
-                Text("Eliminar una nota incluye sus bloques. Se quitarán los enlaces locales a los lienzos eliminados. Se conservan los originales y los lienzos usados fuera del proyecto. No se puede deshacer.")
+                Text(tr("Eliminar una nota incluye sus bloques. Se quitarán los enlaces locales a los lienzos eliminados. Se conservan los originales y los lienzos usados fuera del proyecto. No se puede deshacer."))
             }
-            .alert("Error al eliminar", isPresented: Binding(get: { error != nil }, set: { _ in error = nil })) {
-                Button("Aceptar") {}
+            .alert(tr("Error al eliminar"), isPresented: Binding(get: { error != nil }, set: { _ in error = nil })) {
+                Button(tr("Aceptar")) {}
             } message: { Text(error ?? "") }
     }
 }
