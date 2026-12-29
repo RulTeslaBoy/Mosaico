@@ -29,7 +29,7 @@ class Store(app:Application):AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 assets.mkdirs()
-                val library=if(db.exists()) Json.decodeFromString<Library>(db.readFully().decodeToString()) else Library()
+                val library=if(db.baseFile.exists() || File(db.baseFile.path+".bak").exists()) Json.decodeFromString<Library>(db.readFully().decodeToString()) else Library()
                 require(library.version==1)
                 withContext(Dispatchers.Main) { data=library }
                 for(snapshot in writes) {

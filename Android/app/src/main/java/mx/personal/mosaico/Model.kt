@@ -6,13 +6,14 @@ import kotlin.math.*
 
 fun uid() = UUID.randomUUID().toString()
 
+@Serializable data class Style(val start:Int,val end:Int,val code:Int)
 @Serializable data class Item(
     val id:String = uid(), val kind:String = "text", val text:String = "",
     val link:String = "", val asset:String = "", val mime:String = "",
     val size:Int = 17, val bold:Boolean = false, val italic:Boolean = false,
     val x:Float = 0f, val y:Float = 0f, val w:Float = 210f, val h:Float = 120f,
     val angle:Float = 0f, val locked:Boolean = false, val group:String = "",
-    val links:Set<String> = emptySet()
+    val styles:List<Style> = emptyList(), val links:Set<String> = emptySet()
 ) {
     fun hit(px:Float, py:Float):Boolean {
         val r = Math.toRadians(angle.toDouble())
