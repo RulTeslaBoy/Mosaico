@@ -1,3 +1,5 @@
+> **Android alpha02** · Intro de mosaico, navegación animada, filtros, cuatro tiradores y analizador de GIF. Consultar la ejecución Android del commit correspondiente para validación.
+
 > **Android** · El proyecto Kotlin se mantiene en [Android](../Android/README.md). Las pruebas Android se ejecutan en el workflow Android, separado de iOS.
 
 # Estado de funcionalidades — 1.1.0 en revisión

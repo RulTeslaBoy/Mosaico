@@ -1,5 +1,8 @@
 """Smoke test the installed APK on a clean CI emulator. Only synthetic data."""
 import pathlib
+import base64
+import hashlib
+import json
 import re
 import subprocess
 import time
@@ -64,12 +67,42 @@ try:
     find("Nueva nota", False)
     find("Nuevo lienzo", False)
     screen("home")
+    find("Búsqueda avanzada")
+    find("Restablecer filtros", False)
+    screen("filters")
+    find("Últimos 7 días")
+    find("Listo")
     find("Configuración")
     find("English")
     find("Dark")
     find("Settings", False)
     time.sleep(1)
     screen("settings")
+
+    # A second isolated test on this clean ephemeral emulator only.
+    adb("shell", "am", "force-stop", package)
+    def write_private(name, data):
+        subprocess.run(["adb","shell","-T","run-as "+package+" sh -c 'cat > files/"+name+"'"],
+                       input=data,check=True,timeout=30)
+    def asset(name):
+        data=base64.b64decode((pathlib.Path("Android/fixtures")/(name+".b64")).read_bytes())
+        digest=hashlib.sha256(data).hexdigest()
+        write_private("assets/"+digest,data)
+        return dict(kind="file", text=name, asset=digest, mime="image/"+name.split(".")[1])
+    board=dict(kind="board",title="Estudio",items=[
+        dict(**asset("star.png"),w=240,h=126,y=-65),
+        dict(**asset("test.gif"),w=120,h=80,y=90)])
+    write_private("library-v1.json",json.dumps(dict(docs=[board])).encode())
+    launch()
+    find("Estudio")
+    find("star.png")
+    time.sleep(.5)
+    screen("alpha")
+    find("Fotogramas")
+    find("Fotograma siguiente")
+    find("150 ms",False)
+    time.sleep(.4)
+    screen("analyzer")
 except Exception:
     screen("failure")
     (out / "log.txt").write_bytes(adb("logcat", "-d", "-b", "crash"))

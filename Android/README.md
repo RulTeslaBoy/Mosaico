@@ -27,4 +27,10 @@ Las pruebas unitarias cubren geometría, orden, listas, vínculos, reimportació
 
 ## Límites conocidos
 
-No hay sincronización bidireccional ni compatibilidad con el archivo iCloud de iOS. El historial es local a la sesión. El visor usa decodificadores Android y delega documentos a apps instaladas. El análisis GIF usa Movie y tiempos leídos del archivo. Verificar disposición de transparencia y tiempos mínimos en el dispositivo. No hay tira de miniaturas de fotogramas ni distribución avanzada de objetos. La importación de copias acepta hasta 32 MiB de metadatos y limita adjuntos a la mitad del espacio libre. Probar arrastre externo de imágenes y video en pantalla dividida, recuperación, IME chino, accesibilidad, rotaciones y grandes volúmenes antes de usar con datos únicos.
+No hay sincronización bidireccional ni compatibilidad con el archivo iCloud de iOS. El historial es local a la sesión. El visor usa decodificadores Android y delega documentos a apps instaladas. El análisis GIF usa Movie y tiempos leídos del archivo. Verificar disposición de transparencia y tiempos mínimos en el dispositivo. No hay distribución avanzada de objetos. La importación de copias acepta hasta 32 MiB de metadatos y limita adjuntos a la mitad del espacio libre. Probar arrastre externo de imágenes y video en pantalla dividida, recuperación, IME chino, accesibilidad, rotaciones y grandes volúmenes antes de usar con datos únicos.
+
+## 1.1.0-alpha02
+
+La estrella se ensambla al arrancar y las vistas se abren con desplazamiento y fundido según la escala de animaciones del sistema. En la biblioteca, pulsa el icono de filtros para buscar en títulos o contenido, por tipo y fechas inclusivas. El intervalo rápido incluye hoy y los seis días anteriores.
+
+El lienzo mantiene la proporción de los archivos nuevos y la transparencia PNG. Los cuatro tiradores mantienen fija la esquina opuesta. Los márgenes transparentes del propio PNG se conservan. El icono de película abre el GIF seleccionado o el más reciente. El visor incorpora tira de miniaturas, tiempos, velocidades, extracción y envío de fotogramas PNG. Movie puede interpretar los retardos muy breves de forma distinta según el dispositivo.

@@ -33,7 +33,7 @@ fun Library.restoreCopies():List<Doc> {
             require(b.kind in listOf("text","board","file"))
             require(b.asset.isEmpty() || digestName.matches(b.asset))
             require(b.kind!="file" || b.asset.isNotEmpty())
-            require(b.size in 1..72 && b.w in 0.001f..2500f && b.h in 0.001f..2500f)
+            require(b.size in 1..72 && b.w>0f && b.w<=2500f && b.h>0f && b.h<=2500f)
             require(kotlin.math.abs(b.x)<1e8 && kotlin.math.abs(b.y)<1e8)
             require(b.styles.all {it.start>=0 && it.start<it.end && it.end<=b.text.length && (it.code in 1..5 || it.code in 101..172)})
             b.copy(id=ids.getValue(b.id),link=documents[b.link].orEmpty(),

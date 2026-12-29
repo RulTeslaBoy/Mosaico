@@ -70,16 +70,23 @@ private fun Doc.fit(width:Float,height:Float):Doc {
                 val pick=b.id in selected
                 Box(Modifier.offset {IntOffset(((x-w/2)*density).roundToInt(),((y-h/2)*density).roundToInt())}
                     .wrapContentSize(Alignment.TopStart,unbounded=true).requiredSize(w.dp,h.dp).graphicsLayer {rotationZ=b.angle}){
-                    if(b.kind=="file") Thumb(s,b)
+                    if(b.kind=="file") Thumb(s,b,canvas=true)
                     else Box(Modifier.fillMaxSize().background(paper).border(1.dp,line).clipToBounds().padding((8*z).dp)){
                         Text(b.text,fontSize=(b.size*z).sp,lineHeight=(b.size*1.2*z).sp)
                     }
                     if(pick) {
-                        Box(Modifier.fillMaxSize().border(2.dp,accent))
+                        if(b.kind!="file") Box(Modifier.fillMaxSize().border(1.dp,accent))
                         if(!b.locked) {
-                            Box(Modifier.align(Alignment.BottomEnd).offset(6.dp,6.dp).size(12.dp).background(accent))
-                            Icon(Icons.Default.RotateRight,null,Modifier.align(Alignment.TopCenter).offset(y=(-35).dp).background(paper,CircleShape).size(25.dp),tint=accent)
-                        }
+                            for((anchor,dx,dy) in listOf(
+                                Triple(Alignment.TopStart,-5,-5),Triple(Alignment.TopEnd,5,-5),
+                                Triple(Alignment.BottomStart,-5,5),Triple(Alignment.BottomEnd,5,5))) {
+                                Box(Modifier.align(anchor).offset(dx.dp,dy.dp).requiredSize(10.dp)
+                                    .background(paper).border(1.5.dp,accent))
+                            }
+                            Box(Modifier.align(Alignment.TopCenter).offset(y=(-24).dp).requiredSize(1.dp,24.dp).background(accent))
+                            Icon(Icons.Default.RotateRight,null,Modifier.align(Alignment.TopCenter).offset(y=(-48).dp)
+                                .requiredSize(25.dp).background(paper).border(1.dp,accent).padding(2.dp),tint=accent)
+                        } else Box(Modifier.fillMaxSize().border(1.dp,accent))
                     }
                 }
             }
@@ -176,13 +183,21 @@ private fun Item.local(dx:Float,dy:Float):Offset {
                     val base=s.doc(d.id)?:return@awaitEachGesture
                     val origin=Offset(this.size.width/2f,this.size.height/2f)
                     val first=(down.position-origin)/(density*base.zoom)+Offset(base.cx,base.cy)
+                    // Hit-test in the same rotated coordinate system used to render the handles.
+                    var corner:Offset?=null
                     val handle=base.items.lastOrNull {b->
-                        !b.locked && b.id in selected && listOf(b.local(b.w/2,b.h/2),b.local(0f,-b.h/2-23/base.zoom)).any {
-                            (first-Offset(b.x,b.y)-it).getDistance()*base.zoom<16
+                        if(b.locked || b.id !in selected) false else {
+                            val point=first-Offset(b.x,b.y)
+                            val anchors=listOf(b.local(0f,-b.h/2-35.5f/base.zoom),
+                                b.local(b.w/2,b.h/2),b.local(-b.w/2,b.h/2),
+                                b.local(b.w/2,-b.h/2),b.local(-b.w/2,-b.h/2))
+                            val near=anchors.minBy { (it-point).getDistanceSquared() }
+                            corner=if(near==anchors.first())null else near
+                            (near-point).getDistance()*base.zoom<16
                         }
                     }
                     val hit=handle?:base.items.lastOrNull {it.hit(first.x,first.y)}
-                    val resize=handle!=null && (first-Offset(handle.x,handle.y)-handle.local(handle.w/2,handle.h/2)).getDistance()*base.zoom<16
+                    val resize=corner!=null
                     val ids=if(hit==null) emptySet() else base.items.filter {it.id==hit.id || hit.group.isNotEmpty() && hit.group==it.group}.map {it.id}.toSet()
                     val moving=if(hit?.id in selected) selected else ids
                     var pinch=false
@@ -212,12 +227,12 @@ private fun Item.local(dx:Float,dy:Float):Offset {
                                     val center=Offset(handle.x,handle.y)
                                     val v=first-center
                                     val w=v+diff
-                                    val diagonal=handle.local(handle.w,handle.h)
+                                    val diagonal=(corner?:Offset.Zero)*2f
                                     val ratio=1f+(diff.x*diagonal.x+diff.y*diagonal.y)/diagonal.getDistanceSquared().coerceAtLeast(.001f)
                                     val angle=Math.toDegrees((atan2(w.y,w.x)-atan2(v.y,v.x)).toDouble()).toFloat()
                                     val updated=if(resize) {
                                         val k=ratio.coerceIn(16f/max(handle.w,handle.h),2000f/max(handle.w,handle.h))
-                                        val shift=handle.local(handle.w*(k-1)/2,handle.h*(k-1)/2)
+                                        val shift=diagonal*((k-1)/2)
                                         handle.copy(x=handle.x+shift.x,y=handle.y+shift.y,w=handle.w*k,h=handle.h*k)
                                     } else handle.copy(angle=(handle.angle+angle)%360)
                                     draft=base.copy(items=base.items.map {if(it.id==handle.id)updated else it})
@@ -244,17 +259,27 @@ private fun Item.local(dx:Float,dy:Float):Offset {
                 }
             }) {
             SurfaceItems(s,shown,selected,gx,gy)
-            if(focus!=null) Box(Modifier.align(Alignment.BottomCenter).padding(8.dp).background(Color.White,CircleShape).border(1.dp,Color.LightGray,CircleShape)){
+        }
+        HorizontalDivider()
+        Row(Modifier.padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)){
+                Mark(if(picked.isEmpty()) t("Objetos","Objects","对象") else t("Selección","Selected","已选"),
+                    if(picked.isEmpty()) shown.items.size else picked.size)
+            }
+            TextButton(onClick={magnet=!magnet}){
+                Icon(Icons.Default.AlignHorizontalLeft,null)
+                Text(if(magnet)t(" Magnético"," Snap"," 吸附") else t(" Libre"," Free"," 自由"),fontFamily=mono)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+            Text(if(focus!=null)"${focus.w.roundToInt()} × ${focus.h.roundToInt()}  /  ${focus.angle.roundToInt()}°"
+                else t("Toca para editar","Tap to edit","轻触编辑"),Modifier.weight(1f),fontFamily=mono,fontSize=12.sp)
+            if(focus!=null) Box(Modifier.background(Color.White,CircleShape).border(1.dp,Color.LightGray,CircleShape)){
                 Tool(if(picked.all {it.locked}) Icons.Default.Lock else Icons.Default.LockOpen,t("Bloquear o desbloquear","Toggle lock","锁定或解锁")){
                     val lock=!picked.all {it.locked}
                     change {list->list.map {if(it.id in selected)it.copy(locked=lock) else it}}
                 }
             }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
-            Text(" ${shown.items.size} ",Modifier.background(red),color=Color.White,fontFamily=mono)
-            TextButton(onClick={magnet=!magnet}){ Text(if(magnet)t("Magnético","Snap","吸附") else t("Libre","Free","自由")) }
             History(s,d.id)
             Tool(Icons.Default.FitScreen,t("Encuadrar","Fit","适应")){s.edit(d.id){it.fit(size.width/density,size.height/density)}}
             Box {
@@ -281,10 +306,14 @@ private fun Item.local(dx:Float,dy:Float):Offset {
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically){
             Tool(Icons.Default.TextFields,t.text){text=Item()}
             Tool(Icons.Default.AddPhotoAlternate,t.file){picker.launch(arrayOf("image/*","video/*"))}
-            Tool(Icons.Default.Movie,t("Fotogramas","Frames","帧分析")){focus?.let {visit(it)}?:d.items.lastOrNull {it.kind=="file"}?.let {visit(it)}}
+            Tool(Icons.Default.Theaters,t("Fotogramas","Frames","帧分析")){
+                val gif=focus?.takeIf {it.mime=="image/gif"} ?: d.items.lastOrNull {it.mime=="image/gif"}
+                if(gif!=null) visit(gif) else picker.launch(arrayOf("image/gif"))
+            }
+            Spacer(Modifier.weight(1f))
             Tool(Icons.Default.Remove,"−"){zoom(.8f)}
             Text("${(shown.zoom*100).roundToInt()}%",color=red,fontFamily=mono)
             Tool(Icons.Default.Add,"+"){zoom(1.25f)}

@@ -1,7 +1,7 @@
 package mx.personal.mosaico
 
 import java.io.File
-import android.graphics.BitmapFactory
+import androidx.compose.ui.draw.clipToBounds
 import android.graphics.*
 import android.content.Intent
 import android.widget.VideoView
@@ -33,7 +33,7 @@ fun aspect(file:File,mime:String):Float {
             ratio=info.size.width.toFloat()/info.size.height
             decoder.setTargetSize(1,1)
         }.recycle()
-        ratio.coerceIn(.1f,100f)
+        ratio
     }.getOrDefault(1f)
 }
 
@@ -48,12 +48,14 @@ private fun preview(file:File,mime:String,limit:Int):Bitmap?=runCatching {
         decoder.setTargetSampleSize((maxOf(info.size.width,info.size.height)/limit).coerceAtLeast(1))
     } else null
 }.getOrNull()
-@Composable fun Thumb(s:Store,b:Item,limit:Int=600) {
+@Composable fun Thumb(s:Store,b:Item,limit:Int=600,canvas:Boolean=false) {
     val bitmap by produceState<Bitmap?>(null,b.asset,limit) {
         value=withContext(Dispatchers.IO){preview(File(s.assets,b.asset),b.mime,limit)}
     }
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-        bitmap?.let {Image(it.asImageBitmap(),b.text,Modifier.fillMaxSize())}
+        bitmap?.let {Image(it.asImageBitmap(),b.text,Modifier.fillMaxSize(),
+            contentScale=if(canvas && b.mime.startsWith("image/")) androidx.compose.ui.layout.ContentScale.FillBounds
+                else androidx.compose.ui.layout.ContentScale.Fit)}
             ?:Icon(Icons.Default.InsertDriveFile,b.text,tint=red)
     }
 }
@@ -76,26 +78,41 @@ private fun preview(file:File,mime:String,limit:Int):Bitmap?=runCatching {
         if(gif) value=withContext(Dispatchers.IO){Movie.decodeFile(file.path)}
     }
     val time=remember(frames){frames.runningFold(0,Int::plus)}
-    val image by produceState<Bitmap?>(null,frame,movie,frames) {
+    val image by produceState<Pair<Int,Bitmap>?>(null,frame,movie,frames) {
         val m=movie?:return@produceState
         if(frames.isEmpty())return@produceState
-        value=withContext(Dispatchers.Default){
-            synchronized(m){
-                m.setTime(time[frame]+1)
-                Bitmap.createBitmap(m.width(),m.height(),Bitmap.Config.ARGB_8888).also {m.draw(android.graphics.Canvas(it),0f,0f)}
-            }
-        }
+        value=withContext(Dispatchers.Default){frame to m.bitmapAt(time[frame]+1,2048)}
     }
     val scope=rememberCoroutineScope()
-    val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){ uri->
-        val bitmap=image
-        if(uri!=null && bitmap!=null) scope.launch(Dispatchers.IO){
-            try {requireNotNull(ctx.contentResolver.openOutputStream(uri)).use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}}
-            catch(e:Exception){s.report(e)}
+    var pending by androidx.compose.runtime.saveable.rememberSaveable {mutableIntStateOf(0)}
+    fun output(index:Int,uri:android.net.Uri?) {
+        val m=movie?:return
+        scope.launch {
+            try {
+                val shared=withContext(Dispatchers.IO) {
+                    val bitmap=m.bitmapAt(time[index]+1)
+                    try {
+                        val target=File(ctx.cacheDir,"frames/Mosaico-${b.asset.take(10)}-${index+1}.png")
+                        if(uri==null) target.parentFile?.mkdirs()
+                        val stream=if(uri==null)target.outputStream() else requireNotNull(ctx.contentResolver.openOutputStream(uri))
+                        stream.use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
+                        target
+                    } finally {bitmap.recycle()}
+                }
+                if(uri==null) {
+                    val shareUri=FileProvider.getUriForFile(ctx,ctx.packageName+".files",shared)
+                    val send=Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM,shareUri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    ctx.startActivity(Intent.createChooser(send,null))
+                }
+            } catch(e:Exception){close();s.report(e)}
         }
     }
-    LaunchedEffect(playing,speed,frames) {
-        while(playing && frames.isNotEmpty()) {
+    val export=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")){ uri->
+        if(uri!=null) output(pending,uri)
+    }
+    LaunchedEffect(playing,speed,frames,image) {
+        if(playing && frames.isNotEmpty() && image?.first==frame) {
             delay((frames[frame]/speed).toLong().coerceAtLeast(10))
             frame=(frame+1)%frames.size
         }
@@ -113,7 +130,16 @@ private fun preview(file:File,mime:String,limit:Int):Bitmap?=runCatching {
                         } catch(e:Exception){close();s.report(e)}
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                val m=movie
+                val controls:@Composable ()->Unit={
+                    if(frames.isNotEmpty() && m!=null) Analyzer(m,frames,time,frame,playing,speed,
+                        seek={playing=false;frame=it.coerceIn(frames.indices)},toggle={playing=!playing},rate={speed=it},
+                        extract={playing=false;pending=frame;export.launch("Mosaico-${frame+1}.png")},
+                        share={playing=false;output(frame,null)})
+                    else Text("${b.mime} · ${file.length()/1024} KB",fontFamily=mono)
+                }
+                val display:@Composable ()->Unit={
+                Box(Modifier.fillMaxSize().clipToBounds(),contentAlignment=Alignment.Center) {
                     if(b.mime.startsWith("video/")) AndroidView(factory={context->
                         VideoView(context).apply {
                             setVideoPath(file.path)
@@ -128,21 +154,19 @@ private fun preview(file:File,mime:String,limit:Int):Bitmap?=runCatching {
                             y=if(zoom==1f)0f else y+pan.y
                         }
                     }.graphicsLayer {scaleX=zoom;scaleY=zoom;translationX=x;translationY=y}) {
-                        image?.let {Image(it.asImageBitmap(),b.text,Modifier.fillMaxSize())}?:Thumb(s,b,2048)
+                        image?.let {Image(it.second.asImageBitmap(),b.text,Modifier.fillMaxSize())}?:Thumb(s,b,2048)
                     }
                 }
-                if(frames.isNotEmpty() && movie!=null) {
-                    Text("${frame+1} / ${frames.size}    ${frames[frame]} ms",fontFamily=mono)
-                    if(frames.size>1) Slider(frame.toFloat(),{playing=false;frame=it.toInt()},valueRange=0f..frames.lastIndex.toFloat())
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        Tool(Icons.Default.SkipPrevious,"−1"){playing=false;frame=(frame+frames.lastIndex)%frames.size}
-                        Tool(if(playing)Icons.Default.Pause else Icons.Default.PlayArrow,t("Reproducir","Play","播放")){playing=!playing}
-                        Tool(Icons.Default.SkipNext,"+1"){playing=false;frame=(frame+1)%frames.size}
-                        TextButton(onClick={speed=if(speed>=2f).25f else speed*2}){Text("$speed×")}
-                        TextButton(onClick={playing=false;export.launch("Mosaico-${frame+1}.png")}){Text("PNG")}
+                }
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    if(maxWidth>620.dp && gif) Row {
+                        Box(Modifier.weight(1f)){display()}
+                        Column(Modifier.width(330.dp).padding(start=12.dp).verticalScroll(rememberScrollState())){controls()}
+                    } else Column {
+                        Box(Modifier.weight(1f)){display()}
+                        Column(Modifier.heightIn(max=maxHeight*.63f).verticalScroll(rememberScrollState())){controls()}
                     }
                 }
-                Text("${b.mime} · ${file.length()/1024} KB",fontFamily=mono)
             }
         }
     }

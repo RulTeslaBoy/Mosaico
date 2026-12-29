@@ -79,7 +79,8 @@ val mono=FontFamily.Monospace
         CompositionLocalProvider(Language provides t) {
             Surface(Modifier.fillMaxSize()) {
                 Box(Modifier.safeDrawingPadding().imePadding()) {
-                    if(lib!=null) Routes(s,lib) else Image(painterResource(R.drawable.star),"Mosaico",Modifier.size(100.dp).align(Alignment.Center))
+                    if(lib!=null) Routes(s,lib)
+                    LaunchStar(lib!=null || s.error!=null)
                     s.error?.let { message ->
                         AlertDialog(onDismissRequest={s.error=null},text={Text(message)},confirmButton={
                             TextButton(onClick={s.error=null}){Text(t.done)}
@@ -93,13 +94,13 @@ val mono=FontFamily.Monospace
 @Composable private fun Routes(s:Store,lib:Library) {
     var stack by rememberSaveable { mutableStateOf(listOf("home")) }
     val holder=rememberSaveableStateHolder()
-    val route=stack.last()
-    val d=s.doc(route)
     val t=Language.current
     fun pop() { if(stack.size>1) stack=stack.dropLast(1) }
     fun open(id:String) { stack=stack+id }
     BackHandler(stack.size>1){pop()}
-    holder.SaveableStateProvider(route) {
+    PageTransition(stack) { route->
+        val d=s.doc(route)
+        holder.SaveableStateProvider(route) {
         when {
             route=="settings" -> Column(Modifier.padding(horizontal=18.dp).verticalScroll(rememberScrollState())) {
                 Tool(Icons.Default.ArrowBack,t.back){pop()}
@@ -117,6 +118,7 @@ val mono=FontFamily.Monospace
             d?.kind=="note" -> Editor(s,d,::pop,::open)
             d?.kind=="board" -> Board(s,d,::pop)
             else -> LibraryScreen(s,lib,d,::pop,::open)
+            }
         }
     }
 }
@@ -139,8 +141,8 @@ private fun day(time:Long)=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefaul
     var filter by rememberSaveable {mutableStateOf("")}
     var query by rememberSaveable {mutableStateOf("")}
     var dates by rememberSaveable {mutableStateOf(false)}
-    var start by rememberSaveable {mutableStateOf("")}
-    var end by rememberSaveable {mutableStateOf("")}
+    var filters by rememberSaveable(stateSaver=Filters.saver){mutableStateOf(Filters())}
+    if(dates) SearchOptions(filters,{dates=false}){filters=it; dates=false}
     var create by remember {mutableStateOf(false)}
     var selecting by remember {mutableStateOf(false)}
     var chosen by remember {mutableStateOf(setOf<String>())}
@@ -149,12 +151,11 @@ private fun day(time:Long)=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefaul
     var moving by remember {mutableStateOf<Doc?>(null)}
     val projects=lib.docs.filter {it.kind=="project"}
     val parent=project?.id?:filter
-    val docs=lib.docs.filter { it.kind!="project" && (parent.isEmpty() || parent==it.parent) }
-        .filter { d->
-            val date=day(d.modified).toString()
-            (start.isEmpty() || date>=start) && (end.isEmpty() || date<=end) &&
-                query.split(" ").all { term-> d.title.contains(term,true) || d.items.any { it.text.contains(term,true) } }
-        }.sortedByDescending {it.modified}
+    val docs=remember(lib.docs,parent,query,filters){
+        val words=Filters.words(query)
+        lib.docs.filter { it.kind!="project" && (parent.isEmpty() || parent==it.parent) &&
+            filters.matches(it,words,day(it.modified).toString()) }.sortedByDescending {it.modified}
+    }
     fun pick(id:String) { chosen=if(id in chosen) chosen-id else chosen+id }
     fun reset(){selecting=false; chosen=emptySet()}
     BackHandler(selecting){reset()}
@@ -201,22 +202,7 @@ private fun day(time:Long)=Instant.ofEpochMilli(time).atZone(ZoneId.systemDefaul
                 if(project==null) item {
                     OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),placeholder={Text(t("Buscar por palabras","Search by words","搜索关键词"))},
                         singleLine=true,shape=RectangleShape,leadingIcon={Icon(Icons.Default.Search,null)},
-                        trailingIcon={Tool(Icons.Default.Tune,t("Fechas","Dates","日期"),dates){dates=!dates}})
-                    if(dates) {
-                        val ctx=LocalContext.current
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            listOf(start.ifEmpty {t("Desde","From","从")},end.ifEmpty {t("Hasta","To","至")}).forEachIndexed { i,label->
-                                TextButton(onClick={
-                                    val now=LocalDate.now()
-                                    android.app.DatePickerDialog(ctx,{_,y,m,day->
-                                        val value=LocalDate.of(y,m+1,day).toString()
-                                        if(i==0) start=value else end=value
-                                    },now.year,now.monthValue-1,now.dayOfMonth).show()
-                                }){Text(label)}
-                            }
-                            Tool(Icons.Default.Clear,t.cancel){start="";end="";dates=false}
-                        }
-                    }
+                        trailingIcon={Tool(Icons.Default.Tune,t("Búsqueda avanzada","Advanced search","高级搜索"),filters!=Filters()){dates=true}})
                     Mark(t("Proyectos","Projects","项目"),projects.size)
                     LazyRow(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         items(listOf(Doc(id="",kind="project",title=t.all))+projects,key={it.id}) { p->
