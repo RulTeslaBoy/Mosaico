@@ -1,5 +1,13 @@
 # Validación
 
+## 1.0.0 y 1.1.0
+
+El [PR 8](https://github.com/RulTeslaBoy/Mosaico/pull/8) pasó [pruebas y compilación sin firma](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52408052185). El árbol de main en 9f099aa corresponde a esa entrega. La [ejecución posterior](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52430472463) terminó sin ejecutor y sin pasos.
+
+En 1.1.0 pasaron las seis pruebas locales de `python3 scripts/test_ci.py`, que incluyen selección de simulador y paridad de 198 claves entre español, inglés y chino simplificado. Los dos intentos de [914c52e](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52431103578) terminaron sin ejecutor ni pasos de Xcode. No se ha verificado la compilación de esta versión.
+
+Pendiente ejecutar XCTest en iPhone y iPad. Con dos dispositivos físicos, usar un proyecto de prueba con adjuntos en la misma carpeta privada de iCloud Drive. Esperar a que se descargue antes de sincronizar el segundo dispositivo. Comprobar las dos direcciones, cambios concurrentes, retorno al modo local y conservación de documentos sin proyecto.
+
 ## 0.3.1 — transformaciones del lienzo
 
 [Actions 52327449814](https://github.com/RulTeslaBoy/Mosaico/actions/runs/52327449814) verificó el commit 222a8e6: 15 pruebas unitarias, 3 de interfaz y compilación Release sin firma. Las pruebas UI realizan arrastre de tirador, giro, selección múltiple y movimiento con comprobación del desplazamiento común en claro y oscuro. Se inspeccionaron las capturas de los tres estados. Las pruebas puras cubren esquina fija bajo rotación, proporción, límites, cajas rotadas, ajuste a bordes/centros según zoom y selección. Las guías durante el gesto y la interacción con dos dedos necesitan validación adicional en iPhone físico. El PR #2 ya estaba integrado; la etiqueta v0.2.0 apunta al commit 6de230e. La tarea temporal de etiquetado se retiró del workflow después de verificar el ref remoto.\n

@@ -85,7 +85,7 @@ struct LibraryView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { folder = project.id }
-                            .accessibilityAction(named: tr("Abrir bloques")) { openBlocks(project) }
+                            .accessibilityAction(named: Text(tr("Abrir bloques"))) { openBlocks(project) }
                             .contextMenu {
                                 Button(tr("Abrir bloques"), systemImage: "list.bullet") { openBlocks(project) }
                                 Button(tr("Borrar proyecto"), systemImage: "trash", role: .destructive) { pendingRemoval = project }

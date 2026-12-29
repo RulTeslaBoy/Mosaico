@@ -21,10 +21,21 @@ final class ProjectSyncTests: XCTestCase {
         block.text = "☑ Día"
         let item = CanvasModel(board: board).add(kind: .text, context: a)
         item.rotation = 25
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        let bytes = Data(UUID().uuidString.utf8)
+        try bytes.write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let file = try await AssetStorage.shared.ingest(source)
+        let stored = try AssetStorage.url(for: file.path)
+        defer { try? FileManager.default.removeItem(at: stored) }
+        editor.append(.document, context: a, asset: try AssetRepository.register(file, context: a))
         a.insert(Note(title: "Local"))
         let keyA = UUID().uuidString, keyB = UUID().uuidString
         try await ProjectSync.run(a, directory: folder, defaultsKey: keyA)
+        // Force a download even though the test libraries share an app sandbox.
+        try FileManager.default.removeItem(at: stored)
         try await ProjectSync.run(b, directory: folder, defaultsKey: keyB)
+        XCTAssertEqual(try Data(contentsOf: stored), bytes)
         XCTAssertEqual(try ProjectSync.snapshot(a).documents, try ProjectSync.snapshot(b).documents)
         XCTAssertEqual(try b.fetchCount(FetchDescriptor<Note>()), 1)
         let copy = try XCTUnwrap(b.fetch(FetchDescriptor<Note>()).first)

@@ -1,4 +1,4 @@
-"""Emit a GitHub Actions output for the newest available iOS 26 iPhone."""
+"""Emit a GitHub Actions output for the newest available iOS 26 device."""
 import json
 import re
 import subprocess
@@ -15,7 +15,7 @@ def choose(devices, family="iPhone"):
             if entry.get("isAvailable") and entry["name"].startswith(family):
                 candidates.append((version, "Pro" in entry["name"], entry["name"], entry["udid"]))
     if not candidates:
-        raise RuntimeError("No hay simulador iPhone iOS 26 disponible")
+        raise RuntimeError(f"No hay simulador {family} iOS 26 disponible")
     return max(candidates)[-1]
 
 if __name__ == "__main__":
