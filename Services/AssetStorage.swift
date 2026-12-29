@@ -12,7 +12,7 @@ struct ImportedFile: Sendable {
 }
 enum AssetStorageError: LocalizedError {
     case invalidPath
-    var errorDescription: String? { "Ruta de recurso no válida." }
+    var errorDescription: String? { tr("Ruta de recurso no válida.") }
 }
 actor AssetStorage {
     static let shared = AssetStorage()

@@ -35,7 +35,7 @@ enum WorkspaceV1: VersionedSchema {
         var selectionLength: Int = 0
         @Relationship(deleteRule: .cascade, inverse: \Block.note)
         var blocks: [Block] = []
-        init(title: String = "Nueva nota", folderID: UUID? = nil) {
+        init(title: String = tr("Nueva nota"), folderID: UUID? = nil) {
             self.title = title; self.folderID = folderID
         }
     }
@@ -66,7 +66,7 @@ enum WorkspaceV1: VersionedSchema {
         var updatedAt: Date = Date()
         @Relationship(deleteRule: .cascade, inverse: \BoardElement.board)
         var elements: [BoardElement] = []
-        init(title: String = "Nuevo lienzo", folderID: UUID? = nil) {
+        init(title: String = tr("Nuevo lienzo"), folderID: UUID? = nil) {
             self.title = title; self.folderID = folderID
         }
     }

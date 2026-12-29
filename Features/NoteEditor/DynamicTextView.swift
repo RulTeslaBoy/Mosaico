@@ -19,7 +19,7 @@ struct DynamicTextView: UIViewRepresentable {
         view.font = .preferredFont(forTextStyle: .body)
         view.adjustsFontForContentSizeCategory = true
         view.textColor = .label
-        view.accessibilityLabel = "Bloque de texto"
+        view.accessibilityLabel = tr("Bloque de texto")
         view.attributedText = attributed()
         if let selection {
             view.selectedRange = clamp(selection, length: view.attributedText.length)
@@ -36,20 +36,20 @@ struct DynamicTextView: UIViewRepresentable {
             return button
         }
         let format = UIBarButtonItem(image: UIImage(systemName: "textformat"), menu: UIMenu(children: []))
-        format.accessibilityLabel = "Más formatos"
+        format.accessibilityLabel = tr("Más formatos")
         context.coordinator.format = format
         context.coordinator.updatePoints()
-        let done = item("Listo", "checkmark", #selector(Coordinator.done))
+        let done = item(tr("Listo"), "checkmark", #selector(Coordinator.done))
         done.style = .prominent
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.checkTap(_:)))
         tap.cancelsTouchesInView = false
         tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
         tools.items = [
-            item("Negrita", "bold", #selector(Coordinator.bold)),
-            item("Cursiva", "italic", #selector(Coordinator.italic)),
+            item(tr("Negrita"), "bold", #selector(Coordinator.bold)),
+            item(tr("Cursiva"), "italic", #selector(Coordinator.italic)),
             format,
-            item("Lista de tareas", "checklist", #selector(Coordinator.checklist)),
+            item(tr("Lista de tareas"), "checklist", #selector(Coordinator.checklist)),
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
             done
         ]
@@ -93,10 +93,10 @@ struct DynamicTextView: UIViewRepresentable {
             guard let format, format.accessibilityValue != label else { return }
             format.accessibilityValue = label
             format.menu = UIMenu(children: [
-                UIAction(title: "Tamaño en puntos · " + label, image: UIImage(systemName: "textformat.size")) { [weak self] _ in self?.fontSize() },
-                UIAction(title: "Subrayado", image: UIImage(systemName: "underline")) { [weak self] _ in self?.underline() },
-                UIAction(title: "Tachado", image: UIImage(systemName: "strikethrough")) { [weak self] _ in self?.strike() },
-                UIAction(title: "Encabezado", image: UIImage(systemName: "textformat")) { [weak self] _ in self?.heading() }
+                UIAction(title: tr("Tamaño en puntos · ") + label, image: UIImage(systemName: "textformat.size")) { [weak self] _ in self?.fontSize() },
+                UIAction(title: tr("Subrayado"), image: UIImage(systemName: "underline")) { [weak self] _ in self?.underline() },
+                UIAction(title: tr("Tachado"), image: UIImage(systemName: "strikethrough")) { [weak self] _ in self?.strike() },
+                UIAction(title: tr("Encabezado"), image: UIImage(systemName: "textformat")) { [weak self] _ in self?.heading() }
             ])
         }
 
@@ -119,14 +119,14 @@ struct DynamicTextView: UIViewRepresentable {
             while let next = presenter.presentedViewController { presenter = next }
             let range = view.selectedRange
             let size = currentFont.pointSize
-            let alert = UIAlertController(title: "Tamaño en puntos", message: "De 1 a 48 pt", preferredStyle: .alert)
+            let alert = UIAlertController(title: tr("Tamaño en puntos"), message: tr("De 1 a 48 pt"), preferredStyle: .alert)
             alert.addTextField { field in
                 field.text = String(Int(size.rounded()))
                 field.keyboardType = .numberPad
                 field.clearButtonMode = .always
             }
-            alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { [weak view] _ in view?.becomeFirstResponder() })
-            alert.addAction(UIAlertAction(title: "Aplicar", style: .default) { [weak self, weak alert] _ in
+            alert.addAction(UIAlertAction(title: tr("Cancelar"), style: .cancel) { [weak view] _ in view?.becomeFirstResponder() })
+            alert.addAction(UIAlertAction(title: tr("Aplicar"), style: .default) { [weak self, weak alert] _ in
                 guard let self, let view = self.view else { return }
                 view.becomeFirstResponder()
                 view.selectedRange = self.parent.clamp(range, length: view.textStorage.length)

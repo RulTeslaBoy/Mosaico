@@ -63,3 +63,29 @@ jobs:
           path: Artifacts/
           if-no-files-found: warn
           retention-days: 14
+  ipad:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          mkdir -p Artifacts
+          python3 scripts/select_xcode.py >> "$GITHUB_ENV"
+      - name: Test iPad navigation and languages
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          device=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; from scripts.select_simulator import choose; print(choose(json.load(sys.stdin)["devices"],"iPad"))')
+          xcodebuild -project Mosaico.xcodeproj -scheme Mosaico -configuration Debug \
+            -destination "platform=iOS Simulator,id=$device" -resultBundlePath Artifacts/Tablet.xcresult \
+            -parallel-testing-enabled NO -only-testing:MosaicoUITests/PreferencesUITests test
+      - name: Export iPad
+        if: always()
+        run: xcrun xcresulttool export attachments --path Artifacts/Tablet.xcresult --output-path Artifacts/Previews
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-validation
+          path: Artifacts/Previews
+          retention-days: 14

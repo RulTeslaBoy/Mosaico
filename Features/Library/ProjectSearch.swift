@@ -36,31 +36,31 @@ struct SearchOptions: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Contenido") {
-                    Picker("Tipo", selection: $filters.scope) {
-                        ForEach(ProjectSearch.Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Section(tr("Contenido")) {
+                    Picker(tr("Tipo"), selection: $filters.scope) {
+                        ForEach(ProjectSearch.Scope.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) }
                     }.pickerStyle(.segmented)
-                    Picker("Palabras", selection: $filters.anyWord) {
-                        Text("Todas").tag(false)
-                        Text("Cualquiera").tag(true)
+                    Picker(tr("Palabras"), selection: $filters.anyWord) {
+                        Text(tr("Todas")).tag(false)
+                        Text(tr("Cualquiera")).tag(true)
                     }
-                    Toggle("Solo títulos", isOn: $filters.titlesOnly)
+                    Toggle(tr("Solo títulos"), isOn: $filters.titlesOnly)
                 }
-                Section("Fecha de modificación") {
-                    Button("Últimos 7 días") {
+                Section(tr("Fecha de modificación")) {
+                    Button(tr("Últimos 7 días")) {
                         filters.through = Date()
                         filters.from = Calendar.current.date(byAdding: .day, value: -6, to: Date())
                     }
-                    dateField("Desde", $filters.from)
-                    dateField("Hasta", $filters.through)
-                    if invalid { Text("La fecha final debe ser igual o posterior a la inicial.").foregroundStyle(Design.accent) }
+                    dateField(tr("Desde"), $filters.from)
+                    dateField(tr("Hasta"), $filters.through)
+                    if invalid { Text(tr("La fecha final debe ser igual o posterior a la inicial.")).foregroundStyle(Design.accent) }
                 }
-                Button("Restablecer filtros") { filters = ProjectSearch() }
+                Button(tr("Restablecer filtros")) { filters = ProjectSearch() }
             }
-            .navigationTitle("Búsqueda avanzada").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(tr("Búsqueda avanzada")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Listo") { dismiss() }.disabled(invalid)
+                    Button(tr("Listo")) { dismiss() }.disabled(invalid)
                 }
             }
         }.interactiveDismissDisabled(invalid).tint(Design.accent)

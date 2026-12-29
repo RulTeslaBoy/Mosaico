@@ -1,4 +1,4 @@
-# Estado de funcionalidades — 1.0.0 en revisión
+# Estado de funcionalidades — 1.1.0 en revisión
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.
 
@@ -60,3 +60,7 @@ Icono de estrella de ocho puntas en dos rojos sobre blanco. Se usa el mismo recu
 ## 1.0.0 (9) en revisión
 
 Índice por tipo, borrado múltiple y de proyecto con confirmación. Se retiran los vínculos locales al quitar un lienzo propio. Los externos se conservan. El índice cuenta cada lienzo propio una sola vez. Teclado compacto y continuación de tareas. La estrella del catálogo aparece al iniciar la vista raíz con una transición breve que respeta Reducir movimiento. Pendiente validar en dispositivo físico y comprobar el flujo de copia de seguridad antes de usar datos irremplazables.
+
+## 1.1.0 en revisión
+
+App universal, creación dentro del proyecto y ajustes persistentes. Sincronización manual en carpeta elegida por el usuario con SwiftData V1 local. Pendiente la validación de transferencia real entre dos equipos con una cuenta de iCloud. No hay sincronización automática ni combinación de cambios simultáneos en un mismo documento.

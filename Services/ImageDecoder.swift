@@ -22,8 +22,8 @@ struct AnimationMetadata: Sendable, Equatable {
 enum ImageDecodeError: LocalizedError {
     case unreadable, invalidFrame
     var errorDescription: String? {
-        switch self { case .unreadable: "Formato de imagen no compatible o archivo dañado."
-        case .invalidFrame: "No se pudo decodificar el fotograma." }
+        switch self { case .unreadable: tr("Formato de imagen no compatible o archivo dañado.")
+        case .invalidFrame: tr("No se pudo decodificar el fotograma.") }
     }
 }
 

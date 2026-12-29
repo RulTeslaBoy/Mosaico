@@ -1,6 +1,6 @@
 # Mosaico · iOS 26
 
-Repositorio maestro **1.0.0 en revisión** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
+Repositorio maestro **1.1.0 en revisión** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.
 
 ## Editor 0.2.0
 
@@ -100,3 +100,13 @@ El catálogo App/Assets.xcassets incluye AppIcon. El [original editable](Documen
 Abre el proyecto con doble toque. En sus cuatro secciones, usa Seleccionar para eliminar varios elementos. Seleccionar una nota incluye todos sus bloques. Desde el menú de pulsación larga puedes borrar solo la carpeta o también su contenido. La eliminación es permanente. Los originales importados y los lienzos enlazados desde otras notas fuera del proyecto se conservan.
 
 En el teclado, Aa contiene el tamaño y formatos adicionales. Retorno crea una tarea sin marcar dentro de una lista. Retorno en una tarea vacía permite continuar como texto normal. La palomita cierra el teclado.
+
+## 1.1.0 · iPhone y iPad
+
+El botón + junto a Seleccionar crea una nota o un lienzo en el proyecto abierto. Desde el engrane de inicio cambia el idioma (español, inglés o chino simplificado) y el aspecto (sistema, claro u oscuro). En ventanas anchas, los recientes forman una cuadrícula y el índice del proyecto usa dos columnas.
+
+### Sincronización manual con iCloud Drive
+
+En Configuración → Sincronizar proyectos, selecciona una carpeta privada vacía de iCloud Drive. Espera a que Archivos termine de subirla y selecciona la misma carpeta en el otro equipo. Repite después de editar y antes de cambiar de dispositivo. El selector también permite carpetas locales, que no se transfieren por iCloud. No uses carpetas públicas o compartidas. Se guardan documentos y medios sin cifrado adicional de la aplicación.
+
+Se intercambian todos los proyectos. Las notas y lienzos sin carpeta se quedan en el dispositivo. Los enlaces a un lienzo sin proyecto dependen de que exista también en el otro dispositivo. Eliminar un documento completo no propaga su eliminación, pero editar o quitar bloques de una nota sí se refleja en ella. Si se edita un mismo documento en ambos equipos, se detiene el intercambio. Conserva una copia de ambas versiones y concilia los cambios antes de reintentar. No es una copia de seguridad.
