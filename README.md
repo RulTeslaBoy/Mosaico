@@ -1,3 +1,5 @@
+> **Android** · En la rama `android`, abre [Android](Android/README.md) para compilar la aplicación nativa Kotlin. La documentación siguiente corresponde a la versión iOS.
+
 # Mosaico · iOS 26
 
 Repositorio maestro **1.1.0 en revisión** para una aplicación privada de notas por bloques y lienzos infinitos, sin IA, telemetría, cuentas ni servidor de datos. Nombre provisional: Mosaico. Lenguaje de interfaz: español.

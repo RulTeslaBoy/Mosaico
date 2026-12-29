@@ -27,9 +27,14 @@ import kotlinx.coroutines.*
 
 fun aspect(file:File,mime:String):Float {
     if(!mime.startsWith("image/")) return 1.6f
-    val o=BitmapFactory.Options().apply { inJustDecodeBounds=true }
-    BitmapFactory.decodeFile(file.path,o)
-    return if(o.outWidth>0 && o.outHeight>0) o.outWidth.toFloat()/o.outHeight else 1f
+    return runCatching {
+        var ratio=1f
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)){decoder,info,_->
+            ratio=info.size.width.toFloat()/info.size.height
+            decoder.setTargetSize(1,1)
+        }.recycle()
+        ratio.coerceIn(.1f,100f)
+    }.getOrDefault(1f)
 }
 
 private fun preview(file:File,mime:String,limit:Int):Bitmap?=runCatching {

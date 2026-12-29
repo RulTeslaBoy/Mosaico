@@ -13,10 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.isSpecified
+
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
+import android.view.DragEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.*
 import kotlin.math.*
@@ -110,6 +114,41 @@ private fun Item.local(dx:Float,dy:Float):Offset {
     }
     fun visit(b:Item){ if(b.kind=="file")viewer=b else text=b }
     fun zoom(f:Float){s.edit(d.id){it.copy(zoom=(it.zoom*f).coerceIn(.05f,6f))}}
+    val root=LocalView.current
+    var topLeft by remember {mutableStateOf(Offset.Zero)}
+    DisposableEffect(root,d.id) {
+        root.setOnDragListener { _,event->
+            when(event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> event.clipDescription?.let { it.hasMimeType("image/*") || it.hasMimeType("video/*") }==true
+                DragEvent.ACTION_DROP -> {
+                    val pos=Offset(event.x,event.y)-topLeft
+                    if(pos.x !in 0f..size.width.toFloat() || pos.y !in 0f..size.height.toFloat()) false
+                    else {
+                        val permission=(root.context as? android.app.Activity)?.requestDragAndDropPermissions(event)
+                        val clip=event.clipData
+                        val pending=java.util.concurrent.atomic.AtomicInteger(1)
+                        fun release(){if(pending.decrementAndGet()==0)permission?.release()}
+                        for(i in 0 until clip.itemCount) {
+                            val uri=clip.getItemAt(i).uri?:continue
+                            if(uri.scheme!="content")continue
+                            pending.incrementAndGet()
+                            s.load(uri){item->
+                                s.edit(d.id){doc->
+                                    val dx=(pos.x-size.width/2f)/(density*doc.zoom)+i*20
+                                    val dy=(pos.y-size.height/2f)/(density*doc.zoom)+i*20
+                                    doc.copy(items=doc.items+item.copy(x=doc.cx+dx,y=doc.cy+dy))
+                                }
+                            }.invokeOnCompletion { root.post {release()} }
+                        }
+                        release()
+                        true
+                    }
+                }
+                else->true
+            }
+        }
+        onDispose {root.setOnDragListener(null)}
+    }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
         uris.forEach {s.load(it,::add)}
     }
@@ -128,14 +167,14 @@ private fun Item.local(dx:Float,dy:Float):Offset {
             Box(Modifier.weight(1f)){Title(s,d)}
             Tool(Icons.Default.SelectAll,t.select,multiple){multiple=!multiple;selected=emptySet()}
         }
-        Box(Modifier.fillMaxWidth().weight(1f).onSizeChanged {size=it}
+        Box(Modifier.fillMaxWidth().weight(1f).onSizeChanged {size=it}.onGloballyPositioned {topLeft=it.positionInRoot()}
             .pointerInput(d.id,multiple,magnet){
                 var lastTap=0L
                 var lastId=""
                 awaitEachGesture {
                     val down=awaitFirstDown()
                     val base=s.doc(d.id)?:return@awaitEachGesture
-                    val origin=Offset(size.width/2f,size.height/2f)
+                    val origin=Offset(this.size.width/2f,this.size.height/2f)
                     val first=(down.position-origin)/(density*base.zoom)+Offset(base.cx,base.cy)
                     val handle=base.items.lastOrNull {b->
                         !b.locked && b.id in selected && listOf(b.local(b.w/2,b.h/2),b.local(0f,-b.h/2-23/base.zoom)).any {
@@ -156,7 +195,7 @@ private fun Item.local(dx:Float,dy:Float):Offset {
                             if(!pinch){draft=base;selected=emptySet();gx=null;gy=null}
                             pinch=true
                             val c=event.calculateCentroid(useCurrent=false)
-                            if(c.isSpecified) {
+                            if(c.x.isFinite() && c.y.isFinite()) {
                                 val scale=(draft.zoom*event.calculateZoom()).coerceIn(.05f,6f)
                                 val offset=(c-origin)/density
                                 val delta=offset/draft.zoom-(offset+event.calculatePan()/density)/scale
@@ -173,11 +212,13 @@ private fun Item.local(dx:Float,dy:Float):Offset {
                                     val center=Offset(handle.x,handle.y)
                                     val v=first-center
                                     val w=v+diff
-                                    val ratio=(w.getDistance()/v.getDistance().coerceAtLeast(.001f)).coerceIn(.01f,10f)
+                                    val diagonal=handle.local(handle.w,handle.h)
+                                    val ratio=1f+(diff.x*diagonal.x+diff.y*diagonal.y)/diagonal.getDistanceSquared().coerceAtLeast(.001f)
                                     val angle=Math.toDegrees((atan2(w.y,w.x)-atan2(v.y,v.x)).toDouble()).toFloat()
                                     val updated=if(resize) {
                                         val k=ratio.coerceIn(16f/max(handle.w,handle.h),2000f/max(handle.w,handle.h))
-                                        handle.copy(w=handle.w*k,h=handle.h*k)
+                                        val shift=handle.local(handle.w*(k-1)/2,handle.h*(k-1)/2)
+                                        handle.copy(x=handle.x+shift.x,y=handle.y+shift.y,w=handle.w*k,h=handle.h*k)
                                     } else handle.copy(angle=(handle.angle+angle)%360)
                                     draft=base.copy(items=base.items.map {if(it.id==handle.id)updated else it})
                                 } else if(!hit.locked) {

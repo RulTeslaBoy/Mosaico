@@ -1,3 +1,5 @@
+> **Android** · El proyecto Kotlin se mantiene en [Android](../Android/README.md). Las pruebas Android se ejecutan en el workflow Android, separado de iOS.
+
 # Estado de funcionalidades — 1.1.0 en revisión
 
 El commit ae30239 compiló en CI. El alcance verificado figura en [Validación](VALIDATION.md). Las funciones restantes requieren pruebas manuales.

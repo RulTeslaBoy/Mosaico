@@ -26,3 +26,21 @@ class ModelTest {
         assertEquals("",lib.remove(setOf("p"),true).docs.first { it.id==board.id }.parent)
     }
 }
+
+class ArchiveTest {
+    @Test fun restoreLinks() {
+        val board=Doc(kind="board",title="画布")
+        val note=Doc(kind="note",title="Nota",items=listOf(Item(kind="board",link=board.id)))
+        val copies=Library(docs=listOf(board,note)).restoreCopies()
+        assertNotEquals(board.id,copies.first().id)
+        assertEquals(copies.first().id,copies.last().items.single().link)
+    }
+    @Test(expected=IllegalArgumentException::class) fun rejectTraversal() {
+        Library(docs=listOf(Doc(kind="note",title="",items=listOf(Item(kind="file",asset="../x"))))).restoreCopies()
+    }
+    @Test fun gifTiming(){
+        val header="GIF89a".toByteArray()+ByteArray(7)
+        fun frame(delay:Int)=byteArrayOf(33,-7,4,0,delay.toByte(),0,0,0,44)+ByteArray(9)+byteArrayOf(2,2,44,59,0)
+        assertEquals(listOf(30,120),durations((header+frame(3)+frame(12)+59.toByte()).inputStream()))
+    }
+}

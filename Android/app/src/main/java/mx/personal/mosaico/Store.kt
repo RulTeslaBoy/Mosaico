@@ -75,8 +75,8 @@ class Store(app:Application):AndroidViewModel(app) {
         push(if(forward) undo else redo,doc(id)?:return)
         last=""; put(old)
     }
-    fun load(uri:Uri, done:(Item)->Unit) {
-        viewModelScope.launch {
+    fun load(uri:Uri, done:(Item)->Unit): Job {
+        return viewModelScope.launch {
             try {
                 val item=withContext(Dispatchers.IO) {
                     val resolver=getApplication<Application>().contentResolver
@@ -96,7 +96,7 @@ class Store(app:Application):AndroidViewModel(app) {
                         val file=File(assets,hash)
                         check(file.exists() || temp.renameTo(file))
                         val ratio=aspect(file,mime)
-                        Item(kind="file",text=name,asset=hash,mime=mime,w=220f,h=220f/ratio)
+                        Item(kind="file",text=name,asset=hash,mime=mime,w=220f*minOf(1f,ratio),h=220f/maxOf(1f,ratio))
                     } finally { temp.delete() }
                 }
                 done(item)
